@@ -1,0 +1,11 @@
+alter table MailboxSyncState add column status varchar(16) not null default 'HEALTHY';
+alter table MailboxSyncState add column failure_reason longtext;
+alter table MailboxSyncState add column retry_at datetime(6);
+alter table InboundWork add column quarantine_reason varchar(64);
+alter table InboundWork add column raw_mime_base64 longtext;
+alter table InboundWork add column label_ids longtext;
+alter table InboundWork add column in_reply_to varchar(512);
+alter table InboundWork add column disposition varchar(16) not null default 'REVIEW';
+alter table MailboxSyncState add column failure_count integer not null default 0;
+alter table InboundWork add constraint ck_inbound_disposition check (disposition in ('REVIEW','IGNORED'));
+alter table InboundWork add constraint ck_ignored_unattributed check (disposition <> 'IGNORED' or organization_id is null);

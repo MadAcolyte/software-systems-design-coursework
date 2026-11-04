@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<BorderPane xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="phishing_simulation.com.phishing_simulation_system.desktop.shell.ShellController">
+    <center>
+        <StackPane fx:id="content" minHeight="0" minWidth="0"/>
+    </center>
+    <bottom>
+        <HBox spacing="10" alignment="CENTER_LEFT"
+              style="-fx-background-color: white; -fx-border-color: #e2e8f0 transparent transparent transparent;">
+            <padding>
+                <Insets top="9" right="14" bottom="9" left="14"/>
+            </padding>
+            <ProgressIndicator fx:id="busy" prefWidth="20" prefHeight="20" visible="false" managed="false"/>
+            <Label fx:id="status" wrapText="true" style="-fx-text-fill: #64748b;"/>
+        </HBox>
+    </bottom>
+</BorderPane>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.AnchorPane?>
+<AnchorPane xmlns:fx="http://javafx.com/fxml/1" prefHeight="270.0" prefWidth="351.0" maxHeight="270.0" maxWidth="351.0"
+            xmlns="http://javafx.com/javafx/21"
+            fx:controller="phishing_simulation.com.phishing_simulation_system.desktop.auth.LoginForm">
+    <TextField fx:id="organizationField" layoutX="67.0" layoutY="45.0" prefHeight="25.0" prefWidth="217.0"
+               promptText="Organization code" accessibleText="Organization code"/>
+    <TextField fx:id="emailField" layoutX="67.0" layoutY="96.0" prefHeight="25.0" prefWidth="217.0"
+               promptText="Enter email" accessibleText="Email"/>
+    <PasswordField fx:id="passwordField" layoutX="67.0" layoutY="147.0" prefHeight="25.0" prefWidth="217.0"
+                   promptText="Enter password" accessibleText="Password" onAction="#login"/>
+    <Button fx:id="loginButton" layoutX="151.0" layoutY="194.0" mnemonicParsing="false" defaultButton="true"
+            onAction="#login" text="Log in"/>
+    <Label layoutX="67.0" layoutY="25.0" text="Organization code" labelFor="$organizationField"/>
+    <Label layoutX="67.0" layoutY="76.0" text="Email" labelFor="$emailField"/>
+    <Label layoutX="67.0" layoutY="127.0" text="Password" labelFor="$passwordField"/>
+</AnchorPane>
