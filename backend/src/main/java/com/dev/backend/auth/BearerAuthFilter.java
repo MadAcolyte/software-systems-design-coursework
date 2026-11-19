@@ -20,7 +20,6 @@ import java.util.List;
 
 @Component
 public class BearerAuthFilter extends OncePerRequestFilter {
-    public static final String USER_ATTRIBUTE = "com.dev.backend.auth.BearerAuthFilter.user";
     public static final String TOKEN_ATTRIBUTE = BearerAuthFilter.class.getName() + ".token";
     private static final String BEARER_PREFIX = "Bearer ";
     private static final int MAX_AUTHORIZATION_LENGTH = 256;
@@ -79,7 +78,6 @@ public class BearerAuthFilter extends OncePerRequestFilter {
 
     private HttpServletRequest authenticatedRequest(HttpServletRequest request, User user, String token) {
         // Only publish identity after the token has been verified by AuthService.
-        request.setAttribute(USER_ATTRIBUTE, user);
         request.setAttribute(TOKEN_ATTRIBUTE, token);
         return new HttpServletRequestWrapper(request) {
             @Override

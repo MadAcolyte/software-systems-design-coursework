@@ -59,7 +59,7 @@ class CampaignAccessTest {
 
     private Campaign campaign() {
         var template = new PhishingTemplate(1L, "Template", null, null, null, null, null, null, null, manager);
-        return new Campaign(1L, "Campaign", template, manager, analyst, List.of());
+        return new Campaign("Campaign", template, manager, analyst, List.of());
     }
 
     private static User user(Long id, UserRole role, Organization organization) {

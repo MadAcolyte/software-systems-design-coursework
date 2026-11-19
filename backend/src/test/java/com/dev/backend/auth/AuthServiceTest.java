@@ -5,6 +5,7 @@ import com.dev.backend.user.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
@@ -109,7 +110,7 @@ class AuthServiceTest {
         assertEquals("Bearer", rejected.getHeader("WWW-Authenticate"));
         request.addHeader("Authorization", "Bearer " + auth.login(user.getEmail(), "secret".toCharArray()).accessToken());
         filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
-            assertSame(user, req.getAttribute(BearerAuthFilter.USER_ATTRIBUTE));
+            assertSame(user, SecurityContextHolder.getContext().getAuthentication().getPrincipal());
             assertEquals("1", ((jakarta.servlet.http.HttpServletRequest) req).getUserPrincipal().getName());
         });
     }

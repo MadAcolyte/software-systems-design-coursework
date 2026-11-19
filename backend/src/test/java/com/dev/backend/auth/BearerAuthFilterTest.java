@@ -67,7 +67,6 @@ class BearerAuthFilterTest {
         FilterChain chain = mock(FilterChain.class);
         filter.doFilter(request, response, chain);
         assertEquals("no-store", response.getHeader("Cache-Control"));
-        assertSame(user, request.getAttribute(BearerAuthFilter.USER_ATTRIBUTE));
         assertEquals(token, request.getAttribute(BearerAuthFilter.TOKEN_ATTRIBUTE));
         verify(chain).doFilter(any(), same(response));
 
@@ -88,7 +87,8 @@ class BearerAuthFilterTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         filter.doFilter(request, response, (req, res) -> fail("Must not reach endpoint"));
         assertEquals(401, response.getStatus());
-        assertNull(request.getAttribute(BearerAuthFilter.USER_ATTRIBUTE));
+        assertNull(request.getAttribute(BearerAuthFilter.TOKEN_ATTRIBUTE));
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 
     @Test
@@ -140,7 +140,6 @@ class BearerAuthFilterTest {
             assertNull(authentication.getCredentials());
             assertEquals(List.of(role.name()), authentication.getAuthorities().stream()
                     .map(authority -> authority.getAuthority()).toList());
-            assertSame(user, req.getAttribute(BearerAuthFilter.USER_ATTRIBUTE));
             assertEquals("valid", req.getAttribute(BearerAuthFilter.TOKEN_ATTRIBUTE));
         });
         assertNull(SecurityContextHolder.getContext().getAuthentication());

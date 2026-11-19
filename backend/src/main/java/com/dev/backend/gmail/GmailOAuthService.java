@@ -17,32 +17,20 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Arrays;
-import java.util.Base64;
 import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class GmailOAuthService {
     static final String SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
-    private static final Duration AUTHORIZATION_LIFETIME = Duration.ofMinutes(10);
 
     private final GmailConnectionRepo connections;
     private final UserRepo users;
     private final GmailTokenCipher tokenCipher;
     private final GoogleAuthorizationCodeFlow flow;
     private final String redirectUri;
-    private final Clock clock;
-    private final SecureRandom random = new SecureRandom();
-    // In-progress attempts are process-local; restarting requires starting authorization again.
-    private final ConcurrentHashMap<String, AuthorizationAttempt> attempts = new ConcurrentHashMap<>();
+    private final PendingAuthorizations pending;
 
     @Autowired
     public GmailOAuthService(GmailProperties properties, GmailConnectionRepo connections,
@@ -58,30 +46,26 @@ public class GmailOAuthService {
         this.tokenCipher = tokenCipher;
         this.flow = flow;
         this.redirectUri = properties.getRedirectUri();
-        this.clock = clock;
+        this.pending = new PendingAuthorizations(clock);
     }
 
     /** Starts an organization-scoped, single-use authorization attempt for an engineer. */
     public String startAuthorization(User actor) {
         requireEngineer(actor);
         requireNotConnected(actor.getOrganization().getId());
-        Instant now = clock.instant();
-        attempts.entrySet().removeIf(entry -> !now.isBefore(entry.getValue().expiresAt()));
-        String state = randomToken();
-        String verifier = randomToken();
+        String verifier = Pkce.newVerifier();
+        String state = pending.start(actor.getId(), actor.getOrganization().getId(), verifier);
         GoogleAuthorizationCodeRequestUrl url = flow.newAuthorizationUrl()
                 .setRedirectUri(redirectUri).setState(state).set("prompt", "consent");
-        url.setCodeChallenge(codeChallenge(verifier));
-        url.setCodeChallengeMethod("S256");
-        attempts.put(state, new AuthorizationAttempt(actor.getId(), actor.getOrganization().getId(),
-                verifier, now.plus(AUTHORIZATION_LIFETIME)));
+        url.setCodeChallenge(Pkce.challengeFor(verifier));
+        url.setCodeChallengeMethod(Pkce.CHALLENGE_METHOD);
         return url.build();
     }
 
     /** Consumes state before external effects; only encrypted refresh credentials are persisted. */
     @Transactional
     public void completeAuthorization(String code, String state, String error) {
-        AuthorizationAttempt attempt = consumeAttempt(state);
+        PendingAuthorizations.Attempt attempt = pending.consume(state);
         User actor = users.findById(attempt.userId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Initiating user no longer exists"));
         requireEngineer(actor);
@@ -104,15 +88,6 @@ public class GmailOAuthService {
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Gmail connection could not be saved");
         }
-    }
-
-    private AuthorizationAttempt consumeAttempt(String state) {
-        // Atomic removal makes every callback single-use, including failed callbacks.
-        AuthorizationAttempt attempt = state == null ? null : attempts.remove(state);
-        if (attempt == null || !clock.instant().isBefore(attempt.expiresAt())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired Gmail authorization");
-        }
-        return attempt;
     }
 
     /** Exchanges the code and requires both sending permission and offline access. */
@@ -151,22 +126,6 @@ public class GmailOAuthService {
         }
     }
 
-    private String randomToken() {
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    private String codeChallenge(String verifier) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(verifier.getBytes(StandardCharsets.US_ASCII));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is unavailable");
-        }
-    }
-
     private static GoogleAuthorizationCodeFlow createFlow(GmailProperties properties) {
         if (properties.getClientId() == null || properties.getClientId().isBlank()
                 || properties.getClientSecret() == null || properties.getClientSecret().isBlank()
@@ -177,12 +136,5 @@ public class GmailOAuthService {
                 properties.getClientId(), properties.getClientSecret(), List.of(SEND_SCOPE))
                 .setAccessType("offline")
                 .setRequestInitializer(GmailRequestSettings::apply).build();
-    }
-
-    private record AuthorizationAttempt(Long userId, Long organizationId, String verifier, Instant expiresAt) {
-        @Override
-        public String toString() {
-            return "AuthorizationAttempt[redacted]";
-        }
     }
 }

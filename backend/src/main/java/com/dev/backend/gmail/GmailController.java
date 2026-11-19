@@ -2,7 +2,6 @@ package com.dev.backend.gmail;
 
 import com.dev.backend.user.User;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,8 +16,11 @@ import java.util.Map;
 
 @RestController
 public class GmailController {
-    @Autowired
-    private GmailOAuthService gmailOAuthService;
+    private final GmailOAuthService gmailOAuthService;
+
+    public GmailController(GmailOAuthService gmailOAuthService) {
+        this.gmailOAuthService = gmailOAuthService;
+    }
 
     @PreAuthorize("hasAuthority('CYBERSECURITY_ENGINEER')")
     @PostMapping("/gmail/connection/authorize")

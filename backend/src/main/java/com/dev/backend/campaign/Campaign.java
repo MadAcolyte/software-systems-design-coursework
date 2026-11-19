@@ -72,17 +72,6 @@ public class Campaign {
         this.createdAt = Instant.now();
     }
 
-    public Campaign(Long id, String name, PhishingTemplate template, User createdBy,
-                    User analyst, List<User> targets) {
-        CampaignAccess.requireValidCreator(createdBy);
-        Objects.requireNonNull(id, "Campaign ID is required");
-        this.organization = createdBy.getOrganization();
-        this.id = id;
-        this.createdBy = createdBy;
-        setConfiguration(name, template, analyst, targets);
-        this.createdAt = Instant.now();
-    }
-
     // Hibernate replaces the collection on load; keep callers from mutating it directly.
     public List<User> getTargets() {
         return List.copyOf(targets);

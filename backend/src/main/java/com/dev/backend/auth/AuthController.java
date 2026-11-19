@@ -3,15 +3,17 @@ package com.dev.backend.auth;
 import com.dev.backend.user.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 public class AuthController {
-    @Autowired
-    private AuthService auth;
+    private final AuthService auth;
+
+    public AuthController(AuthService auth) {
+        this.auth = auth;
+    }
 
     @PostMapping("/auth/login")
     public AuthService.Token login(@RequestBody LoginRequest credentials, HttpServletResponse response) {

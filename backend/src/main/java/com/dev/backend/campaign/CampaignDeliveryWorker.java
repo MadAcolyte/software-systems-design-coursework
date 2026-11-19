@@ -1,9 +1,9 @@
 package com.dev.backend.campaign;
 
+import com.dev.backend.email.MessageNotSentException;
 import com.dev.backend.gmail.GmailSender;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class CampaignDeliveryWorker {
@@ -25,22 +25,17 @@ public class CampaignDeliveryWorker {
 
         String messageId;
         try {
-            messageId = gmailSender.send(delivery.getCampaign().getOrganization().getId(), delivery.getSenderEmail(),
-                    delivery.getRecipientEmail(), delivery.getEmailSubject(), delivery.getEmailBodyHtml());
+            messageId = gmailSender.send(delivery.getCampaign().getOrganization().getId(), delivery.toOutgoingEmail());
+        } catch (MessageNotSentException exception) {
+            deliveries.fail(delivery.getId(), DeliveryStatus.FAILED);
+            return;
         } catch (RuntimeException exception) {
-            deliveries.fail(delivery.getId(), failureStatus(exception));
+            // DeliveryOutcomeUnknownException or anything unexpected: Gmail may already have the message.
+            deliveries.fail(delivery.getId(), DeliveryStatus.UNKNOWN);
             return;
         }
 
         // A persistence failure after sending must not be recorded as a failed send.
         deliveries.confirm(delivery.getId(), messageId);
-    }
-
-    private DeliveryStatus failureStatus(RuntimeException exception) {
-        // GmailSender reports local rejections as 4xx; upstream I/O errors are wrapped as 502.
-        if (exception instanceof ResponseStatusException error && error.getStatusCode().is4xxClientError()) {
-            return DeliveryStatus.FAILED;
-        }
-        return DeliveryStatus.UNKNOWN;
     }
 }

@@ -84,8 +84,4 @@ public class MainFormController {
         message.setStyle("-fx-padding: 24; -fx-font-size: 20;");
         contentPane.getChildren().setAll(message);
     }
-
-    public LoginSession getSession() {
-        return session;
-    }
 }

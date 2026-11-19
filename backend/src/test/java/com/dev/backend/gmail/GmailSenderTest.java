@@ -1,5 +1,8 @@
 package com.dev.backend.gmail;
 
+import com.dev.backend.email.DeliveryOutcomeUnknownException;
+import com.dev.backend.email.MessageNotSentException;
+import com.dev.backend.email.OutgoingEmail;
 import com.google.api.client.json.gson.GsonFactory;
 import com.google.api.client.testing.http.MockHttpTransport;
 import com.google.api.client.testing.http.MockLowLevelHttpRequest;
@@ -28,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class GmailSenderTest {
+    private static final OutgoingEmail VALID_EMAIL =
+            new OutgoingEmail("sender@example.com", "recipient@example.com", "Subject", "Body");
     private final GmailTokenService tokens = mock(GmailTokenService.class);
     private final MockLowLevelHttpResponse response = new MockLowLevelHttpResponse()
             .setContentType("application/json").setContent("{\"id\":\"gmail-message-id\"}");
@@ -46,7 +51,8 @@ class GmailSenderTest {
         String subject = "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144";
         String html = "<p>Wiadomo\u015b\u0107 \u2713</p>\r\nBcc: body@example.com\n".repeat(100);
 
-        assertEquals("gmail-message-id", sender.send(1L, "sender@example.com", "recipient@example.com", subject, html));
+        assertEquals("gmail-message-id", sender.send(1L,
+                new OutgoingEmail("sender@example.com", "recipient@example.com", subject, html)));
 
         MockLowLevelHttpRequest request = transport.getLowLevelHttpRequest();
         assertEquals("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", request.getUrl());
@@ -69,7 +75,7 @@ class GmailSenderTest {
     @Test
     void rejectsMissingOrganizationBeforeObtainingTokenOrSending() {
         assertThrows(IllegalArgumentException.class,
-                () -> sender.send(null, "sender@example.com", "recipient@example.com", "Subject", "Body"));
+                () -> sender.send(null, VALID_EMAIL));
         verifyNoInteractions(tokens);
         assertNull(transport.getLowLevelHttpRequest());
     }
@@ -77,10 +83,9 @@ class GmailSenderTest {
     @ParameterizedTest
     @MethodSource("invalidMessages")
     void rejectsInvalidInputBeforeObtainingTokenOrSending(String from, String to, String subject, String html) {
-        ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> sender.send(1L, from, to, subject, html));
+        assertThrows(MessageNotSentException.class,
+                () -> sender.send(1L, new OutgoingEmail(from, to, subject, html)));
 
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
         verifyNoInteractions(tokens);
         assertNull(transport.getLowLevelHttpRequest());
     }
@@ -104,12 +109,13 @@ class GmailSenderTest {
     }
 
     @Test
-    void preservesTokenServiceFailureWithoutSending() {
-        ResponseStatusException missingConnection = new ResponseStatusException(HttpStatus.CONFLICT, "No connection");
-        when(tokens.getAccessToken(1L)).thenThrow(missingConnection);
+    void tokenFailureMeansMessageWasNotSent() {
+        when(tokens.getAccessToken(1L)).thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "No connection"));
 
-        assertSame(missingConnection, assertThrows(ResponseStatusException.class,
-                () -> sender.send(1L, "sender@example.com", "recipient@example.com", "Subject", "Body")));
+        MessageNotSentException error = assertThrows(MessageNotSentException.class,
+                () -> sender.send(1L, VALID_EMAIL));
+
+        assertNull(error.getCause());
         assertNull(transport.getLowLevelHttpRequest());
     }
 
@@ -117,11 +123,10 @@ class GmailSenderTest {
     void hidesGoogleErrorDetails() {
         response.setStatusCode(403).setContent("{\"error\":{\"code\":403,\"message\":\"access-secret private-body\"}}");
 
-        ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> sender.send(1L, "sender@example.com", "recipient@example.com", "Subject", "Body"));
+        DeliveryOutcomeUnknownException error = assertThrows(DeliveryOutcomeUnknownException.class,
+                () -> sender.send(1L, VALID_EMAIL));
 
-        assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
-        assertEquals("Gmail sending failed; delivery status may be unknown", error.getReason());
+        assertEquals("Gmail sending failed; delivery status may be unknown", error.getMessage());
         assertNull(error.getCause());
     }
 
@@ -137,10 +142,9 @@ class GmailSenderTest {
         };
         sender = new GmailSender(tokens, new MockHttpTransport.Builder().setLowLevelHttpRequest(failingRequest).build());
 
-        ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> sender.send(1L, "sender@example.com", "recipient@example.com", "Subject", "Body"));
+        DeliveryOutcomeUnknownException error = assertThrows(DeliveryOutcomeUnknownException.class,
+                () -> sender.send(1L, VALID_EMAIL));
 
-        assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
         assertNull(error.getCause());
         assertEquals(1, attempts.get());
     }
@@ -150,10 +154,9 @@ class GmailSenderTest {
     void rejectsMissingConfirmationOrMalformedResponse(String body) {
         response.setContent(body);
 
-        ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> sender.send(1L, "sender@example.com", "recipient@example.com", "Subject", "Body"));
+        DeliveryOutcomeUnknownException error = assertThrows(DeliveryOutcomeUnknownException.class,
+                () -> sender.send(1L, VALID_EMAIL));
 
-        assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
         assertNull(error.getCause());
     }
 }

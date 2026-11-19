@@ -2,104 +2,100 @@ package com.dev.backend.campaign;
 
 import com.dev.backend.user.User;
 import org.springframework.http.HttpStatus;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/** Managers configure draft campaigns; the assigned analyst runs them and sends their emails. */
 @RestController
+@RequestMapping("/campaigns")
 public class CampaignController {
+    private static final String MANAGER = "hasAuthority('CYBERSECURITY_MANAGER')";
+    private static final String ANALYST = "hasAuthority('CYBERSECURITY_ANALYST')";
+    private static final String MANAGER_OR_ANALYST = "hasAnyAuthority('CYBERSECURITY_MANAGER', 'CYBERSECURITY_ANALYST')";
 
-    @Autowired
-    private CampaignService campaignService;
+    private final CampaignService campaignService;
+    private final CampaignDeliveryService campaignDeliveryService;
 
-    @Autowired
-    private CampaignDeliveryService campaignDeliveryService;
+    public CampaignController(CampaignService campaignService, CampaignDeliveryService campaignDeliveryService) {
+        this.campaignService = campaignService;
+        this.campaignDeliveryService = campaignDeliveryService;
+    }
 
-    @PreAuthorize("hasAnyAuthority('CYBERSECURITY_MANAGER', 'CYBERSECURITY_ANALYST')")
-    @GetMapping(value = "/campaigns")
+    @PreAuthorize(MANAGER_OR_ANALYST)
+    @GetMapping
     public Iterable<Campaign> getAllCampaigns(@AuthenticationPrincipal User actor) {
         return campaignService.getAllCampaigns(actor);
     }
 
-    @PreAuthorize("hasAnyAuthority('CYBERSECURITY_MANAGER', 'CYBERSECURITY_ANALYST')")
-    @GetMapping(value = "/campaigns/{id}")
+    @PreAuthorize(MANAGER_OR_ANALYST)
+    @GetMapping("/{id}")
     public Campaign getCampaignById(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
         return campaignService.getCampaignById(id, actor);
     }
 
-    @PreAuthorize("hasAuthority('CYBERSECURITY_MANAGER')")
-    @PostMapping(value = "/campaigns")
-    public Campaign createCampaign(@RequestBody CampaignConfiguration request,
-                                   @AuthenticationPrincipal User actor) {
+    @PreAuthorize(MANAGER)
+    @GetMapping("/{id}/summary")
+    public Campaign getCampaignSummary(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        return campaignService.getCampaignById(id, actor);
+    }
+
+    @PreAuthorize(MANAGER)
+    @PostMapping
+    public Campaign createCampaign(@RequestBody CampaignConfiguration request, @AuthenticationPrincipal User actor) {
         return campaignService.createCampaign(request, actor);
     }
 
-    @PreAuthorize("hasAuthority('CYBERSECURITY_MANAGER')")
-    @PutMapping(value = "/campaigns/{id}")
+    @PreAuthorize(MANAGER)
+    @PutMapping("/{id}")
     public Campaign updateCampaign(@PathVariable("id") Long id, @RequestBody CampaignConfiguration request,
                                    @AuthenticationPrincipal User actor) {
         return campaignService.updateCampaign(id, request, actor);
     }
 
-    @PreAuthorize("hasAuthority('CYBERSECURITY_MANAGER')")
-    @DeleteMapping(value = "/campaigns/{id}")
+    @PreAuthorize(MANAGER)
+    @DeleteMapping("/{id}")
     public Campaign deleteCampaign(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
         return campaignService.deleteCampaign(id, actor);
     }
 
-    @PreAuthorize("hasAuthority('CYBERSECURITY_ANALYST')")
-    @PostMapping(value = "/campaigns/{id}/start")
-    public void startCampaign(
-            @PathVariable("id") Long id,
-            @AuthenticationPrincipal User actor) {
+    @PreAuthorize(ANALYST)
+    @PostMapping("/{id}/start")
+    public void startCampaign(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
         campaignService.startCampaign(id, actor);
     }
 
-    @PreAuthorize("hasAuthority('CYBERSECURITY_ANALYST')")
-    @GetMapping("/campaigns/{id}/deliveries")
-    public List<CampaignDeliveryRecord> getDeliveries(@PathVariable("id") Long id,
-                                                     @AuthenticationPrincipal User actor) {
-        return campaignDeliveryService.getDeliveries(id, actor);
+    @PreAuthorize(ANALYST)
+    @PostMapping("/{id}/pause")
+    public void pauseCampaign(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        campaignService.pauseCampaign(id, actor);
     }
 
-    @PreAuthorize("hasAuthority('CYBERSECURITY_ANALYST')")
-    @PostMapping("/campaigns/{id}/send")
+    @PreAuthorize(ANALYST)
+    @PostMapping("/{id}/resume")
+    public void resumeCampaign(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        campaignService.startCampaign(id, actor);
+    }
+
+    @PreAuthorize(ANALYST)
+    @PostMapping("/{id}/complete")
+    public void completeCampaign(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        campaignService.completeCampaign(id, actor);
+    }
+
+    @PreAuthorize(ANALYST)
+    @PostMapping("/{id}/send")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void queueDeliveries(@PathVariable("id") Long id, @RequestBody CampaignSendRequest request,
                                 @AuthenticationPrincipal User actor) {
         campaignDeliveryService.queueDeliveries(id, actor, request.sender());
     }
 
-    @PreAuthorize("hasAuthority('CYBERSECURITY_ANALYST')")
-    @PostMapping(value = "/campaigns/{id}/pause")
-    public void pauseCampaign(
-            @PathVariable("id") Long id,
-            @AuthenticationPrincipal User actor) {
-        campaignService.pauseCampaign(id, actor);
-    }
-
-    @PreAuthorize("hasAuthority('CYBERSECURITY_ANALYST')")
-    @PostMapping(value = "/campaigns/{id}/resume")
-    public void resumeCampaign(
-            @PathVariable("id") Long id,
-            @AuthenticationPrincipal User actor) {
-        campaignService.startCampaign(id, actor);
-    }
-
-    @PreAuthorize("hasAuthority('CYBERSECURITY_ANALYST')")
-    @PostMapping(value = "/campaigns/{id}/complete")
-    public void completeCampaign(
-            @PathVariable("id") Long id,
-            @AuthenticationPrincipal User actor) {
-        campaignService.completeCampaign(id, actor);
-    }
-
-    @PreAuthorize("hasAuthority('CYBERSECURITY_MANAGER')")
-    @GetMapping(value = "/campaigns/{id}/summary")
-    public Campaign getCampaignSummary(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
-        return campaignService.getCampaignById(id, actor);
+    @PreAuthorize(ANALYST)
+    @GetMapping("/{id}/deliveries")
+    public List<CampaignDeliveryRecord> getDeliveries(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        return campaignDeliveryService.getDeliveries(id, actor);
     }
 }

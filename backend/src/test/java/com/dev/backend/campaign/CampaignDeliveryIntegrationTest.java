@@ -1,5 +1,8 @@
 package com.dev.backend.campaign;
 
+import com.dev.backend.email.DeliveryOutcomeUnknownException;
+import com.dev.backend.email.MessageNotSentException;
+import com.dev.backend.email.OutgoingEmail;
 import com.dev.backend.error.ConflictException;
 import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.gmail.GmailConnection;
@@ -16,13 +19,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
@@ -81,10 +83,10 @@ class CampaignDeliveryIntegrationTest {
             entities.flush();
             campaignId = campaign.getId();
         });
-        when(gmail.send(anyLong(), anyString(), anyString(), anyString(), anyString())).thenAnswer(call -> {
+        when(gmail.send(anyLong(), any(OutgoingEmail.class))).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive(),
                     "Sending must not hold a database transaction");
-            return "gmail-" + call.getArgument(2);
+            return "gmail-" + call.<OutgoingEmail>getArgument(1).recipient();
         });
     }
 
@@ -102,10 +104,10 @@ class CampaignDeliveryIntegrationTest {
             assertEquals(DeliveryStatus.SENT, result.getDeliveryStatus());
             assertNotNull(result.getGmailMessageId());
             assertNotNull(result.getSentAt());
-            assertEquals(CampaignState.SENT, result.getState());
+            assertEquals(ParticipantState.SENT, result.getState());
         }
-        verify(gmail).send(1L, "sender@example.com", "first@example.com", "Subject", "<p>Body</p>");
-        verify(gmail).send(1L, "sender@example.com", "second@example.com", "Subject", "<p>Body</p>");
+        verify(gmail).send(1L, email("first@example.com"));
+        verify(gmail).send(1L, email("second@example.com"));
         verifyNoMoreInteractions(gmail);
     }
 
@@ -157,16 +159,16 @@ class CampaignDeliveryIntegrationTest {
         });
         worker.sendNext();
         worker.sendNext();
-        verify(gmail).send(1L, "sender@example.com", "first@example.com", "Subject", "<p>Body</p>");
+        verify(gmail).send(1L, email("first@example.com"));
     }
 
     @Test
     void unknownAndFailedAttemptsAreNotRetriedByWorkerOrSendEndpoint() {
         queueDeliveries();
-        when(gmail.send(anyLong(), anyString(), eq("first@example.com"), anyString(), anyString()))
-                .thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
-        when(gmail.send(anyLong(), anyString(), eq("second@example.com"), anyString(), anyString()))
-                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        when(gmail.send(anyLong(), emailTo("first@example.com")))
+                .thenThrow(new DeliveryOutcomeUnknownException("Gmail did not answer"));
+        when(gmail.send(anyLong(), emailTo("second@example.com")))
+                .thenThrow(new MessageNotSentException("Invalid message"));
         worker.sendNext();
         worker.sendNext();
         queueDeliveries();
@@ -174,7 +176,7 @@ class CampaignDeliveryIntegrationTest {
         List<DeliveryStatus> states = jobs().stream().map(CampaignResult::getDeliveryStatus).toList();
         assertTrue(states.contains(DeliveryStatus.UNKNOWN));
         assertTrue(states.contains(DeliveryStatus.FAILED));
-        verify(gmail, times(2)).send(anyLong(), anyString(), anyString(), anyString(), anyString());
+        verify(gmail, times(2)).send(anyLong(), any(OutgoingEmail.class));
     }
 
     @Test
@@ -221,7 +223,8 @@ class CampaignDeliveryIntegrationTest {
         Long sentResultId = transaction.execute(status -> {
             Campaign campaign = campaigns.findById(campaignId).orElseThrow();
             CampaignResult sent = new CampaignResult(campaign, campaign.getTargets().getFirst());
-            sent.markSent(Instant.now());
+            // Simulates a row sent before queued delivery existed: sentAt is set but deliveryStatus is not.
+            ReflectionTestUtils.setField(sent, "sentAt", Instant.now());
             results.save(sent);
             results.save(new CampaignResult(campaign, campaign.getTargets().getLast()));
             return sent.getId();
@@ -235,7 +238,7 @@ class CampaignDeliveryIntegrationTest {
         CampaignResult previouslySent = results.findById(sentResultId).orElseThrow();
         assertNull(previouslySent.getDeliveryStatus());
         assertNotNull(previouslySent.getSentAt());
-        verify(gmail).send(1L, "sender@example.com", "second@example.com", "Subject", "<p>Body</p>");
+        verify(gmail).send(1L, email("second@example.com"));
         verifyNoMoreInteractions(gmail);
     }
 
@@ -252,7 +255,7 @@ class CampaignDeliveryIntegrationTest {
         assertSame(databaseFailure, assertThrows(RuntimeException.class, worker::sendNext));
 
         verify(deliveryService, never()).fail(anyLong(), any());
-        verify(gmail, times(1)).send(anyLong(), anyString(), anyString(), anyString(), anyString());
+        verify(gmail, times(1)).send(anyLong(), any(OutgoingEmail.class));
         assertEquals(DeliveryStatus.PROCESSING, results.findById(job.getId()).orElseThrow().getDeliveryStatus());
     }
 
@@ -284,6 +287,14 @@ class CampaignDeliveryIntegrationTest {
 
     private void queueDeliveries() {
         deliveries.queueDeliveries(campaignId, analyst, "sender@example.com");
+    }
+
+    private static OutgoingEmail email(String recipient) {
+        return new OutgoingEmail("sender@example.com", recipient, "Subject", "<p>Body</p>");
+    }
+
+    private static OutgoingEmail emailTo(String recipient) {
+        return argThat(email -> email != null && recipient.equals(email.recipient()));
     }
 
     private List<CampaignResult> jobs() {

@@ -5,6 +5,7 @@ import com.dev.desktop.auth.AuthenticationException;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.http.LoopbackServer;
 import com.dev.desktop.manager.ManagerApiClient.*;
+import com.dev.desktop.user.UserRole;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.*;
@@ -93,7 +94,16 @@ class ManagerApiClientTest {
                 [{"id":1,"name":"A","surname":"B","email":"a@example.com","role":"CYBERSECURITY_ANALYST"}]
                 """;
         assertEquals(List.of(1L), api.people(session).stream().map(Person::id).toList());
+        assertEquals(UserRole.CYBERSECURITY_ANALYST, api.people(session).getFirst().role());
         assertEquals("/users/directory", path);
+    }
+
+    @Test
+    void rejectsUnknownRoleAsInvalidData() {
+        response = """
+                [{"id":1,"name":"A","surname":"B","email":"a@example.com","role":"ADMINISTRATOR"}]
+                """;
+        assertThrows(ApiException.class, () -> api.people(session));
     }
 
     @Test

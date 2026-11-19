@@ -5,6 +5,7 @@ import com.dev.desktop.auth.AuthenticationException;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.http.ApiHttpClient;
 import com.dev.desktop.http.HttpMethod;
+import com.dev.desktop.user.UserRole;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
@@ -57,12 +58,12 @@ public class ManagerApiClient {
         return decoder.readCampaign(request(session, path, HttpMethod.GET, null));
     }
 
-    public List<Choice> templates(LoginSession session) throws IOException, InterruptedException {
-        List<Choice> choices = new ArrayList<>();
+    public List<TemplateOption> templates(LoginSession session) throws IOException, InterruptedException {
+        List<TemplateOption> templates = new ArrayList<>();
         for (JsonNode node : decoder.requireArray(request(session, TEMPLATES_PATH, HttpMethod.GET, null))) {
-            choices.add(decoder.readChoice(node));
+            templates.add(decoder.readTemplate(node));
         }
-        return List.copyOf(choices);
+        return List.copyOf(templates);
     }
 
     public List<Person> people(LoginSession session) throws IOException, InterruptedException {
@@ -73,7 +74,7 @@ public class ManagerApiClient {
         return List.copyOf(people);
     }
 
-    public Campaign save(LoginSession session, Long campaignId, String name, Choice template,
+    public Campaign save(LoginSession session, Long campaignId, String name, TemplateOption template,
                          Person analyst, List<Person> targets) throws IOException, InterruptedException {
         Map<String, Object> configuration = Map.of(
                 Constants.JSON_NAME, name,
@@ -108,21 +109,21 @@ public class ManagerApiClient {
 
     public enum Status { DRAFT, ACTIVE, PAUSED, COMPLETED }
 
-    public record Choice(long id, String name) {
+    public record TemplateOption(long id, String name) {
         @Override
         public String toString() {
             return name;
         }
     }
 
-    public record Person(long id, String name, String surname, String email, String role) {
+    public record Person(long id, String name, String surname, String email, UserRole role) {
         @Override
         public String toString() {
             return (name + " " + surname).trim() + " <" + email + ">";
         }
     }
 
-    public record Campaign(long id, String name, Status status, Choice template, Person analyst,
+    public record Campaign(long id, String name, Status status, TemplateOption template, Person analyst,
                            List<Person> targets, Instant createdAt, Instant completedAt) {
         public Campaign {
             targets = List.copyOf(targets);

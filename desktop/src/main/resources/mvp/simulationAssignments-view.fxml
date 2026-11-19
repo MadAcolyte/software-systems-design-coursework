@@ -15,10 +15,10 @@
         <Button text="Refresh" onAction="#refresh"/>
     </HBox>
     <FlowPane hgap="8" vgap="8">
-        <Button text="New assignment" onAction="#newAssignment"/>
-        <Button text="View" onAction="#viewAssignment"/>
-        <Button fx:id="editButton" text="Edit draft" onAction="#editAssignment"/>
-        <Button fx:id="deleteButton" text="Delete" onAction="#deleteAssignment"/>
+        <Button text="New assignment" onAction="#newCampaign"/>
+        <Button text="View" onAction="#viewCampaign"/>
+        <Button fx:id="editButton" text="Edit draft" onAction="#editCampaign"/>
+        <Button fx:id="deleteButton" text="Delete" onAction="#deleteCampaign"/>
     </FlowPane>
     <Label text="Edit drafts; delete drafts or completed campaigns. The assigned analyst runs campaigns."
            wrapText="true" style="-fx-text-fill: #64748b;"/>

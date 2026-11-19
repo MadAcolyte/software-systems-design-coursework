@@ -89,8 +89,4 @@ public class LoginFormController {
         passwordField.setDisable(disabled);
         loginButton.setDisable(disabled);
     }
-
-    public LoginSession getSession() {
-        return session;
-    }
 }
