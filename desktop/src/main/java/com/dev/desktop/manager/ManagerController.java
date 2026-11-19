@@ -4,7 +4,7 @@ import com.dev.desktop.Constants;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.manager.ManagerApiClient.Campaign;
-import com.dev.desktop.manager.ManagerApiClient.Choice;
+import com.dev.desktop.manager.ManagerApiClient.TemplateOption;
 import com.dev.desktop.manager.ManagerApiClient.Person;
 import com.dev.desktop.user.UserRole;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -44,7 +44,7 @@ public class ManagerController {
     private final ManagerApiClient api;
     private final ObservableList<Campaign> campaigns = FXCollections.observableArrayList();
     private final FilteredList<Campaign> visibleCampaigns = new FilteredList<>(campaigns);
-    private List<Choice> templates = List.of();
+    private List<TemplateOption> templates = List.of();
     private List<Person> people = List.of();
     private LoginSession session;
     private AuthenticatedUser profile;
@@ -107,12 +107,12 @@ public class ManagerController {
     }
 
     @FXML
-    private void newAssignment() {
+    private void newCampaign() {
         openEditor(null);
     }
 
     @FXML
-    private void editAssignment() {
+    private void editCampaign() {
         Campaign campaign = selectedCampaign();
         if (campaign != null && campaign.editable()) {
             openEditor(campaign);
@@ -138,7 +138,7 @@ public class ManagerController {
     }
 
     @FXML
-    private void viewAssignment() {
+    private void viewCampaign() {
         Campaign campaign = selectedCampaign();
         if (campaign == null) {
             message.setText("Select a campaign first.");
@@ -150,7 +150,7 @@ public class ManagerController {
     }
 
     @FXML
-    private void deleteAssignment() {
+    private void deleteCampaign() {
         Campaign campaign = selectedCampaign();
         if (campaign == null || !campaign.deletable()) {
             return;
@@ -215,5 +215,5 @@ public class ManagerController {
         return new ReadOnlyStringWrapper(text);
     }
 
-    private record CampaignData(List<Campaign> campaigns, List<Choice> templates, List<Person> people) {}
+    private record CampaignData(List<Campaign> campaigns, List<TemplateOption> templates, List<Person> people) {}
 }

@@ -6,7 +6,6 @@ import com.dev.backend.error.NotFoundException;
 import com.dev.backend.repository.TemplateRepo;
 import com.dev.backend.user.User;
 import jakarta.persistence.EntityManager;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,8 +17,13 @@ import java.util.List;
 @RestController
 @PreAuthorize("hasAuthority('CYBERSECURITY_ENGINEER')")
 public class PhishingTemplateController {
-    @Autowired private TemplateRepo templates;
-    @Autowired private EntityManager entities;
+    private final TemplateRepo templates;
+    private final EntityManager entities;
+
+    public PhishingTemplateController(TemplateRepo templates, EntityManager entities) {
+        this.templates = templates;
+        this.entities = entities;
+    }
 
     @GetMapping("/templates")
     @PreAuthorize("hasAnyAuthority('CYBERSECURITY_ENGINEER','CYBERSECURITY_MANAGER')")

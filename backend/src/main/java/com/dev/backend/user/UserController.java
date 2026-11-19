@@ -5,7 +5,6 @@ import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.error.NotFoundException;
 import com.dev.backend.repository.UserRepo;
 import jakarta.persistence.EntityManager;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,8 +17,13 @@ import java.util.List;
 @RestController
 @PreAuthorize("hasAuthority('CYBERSECURITY_ENGINEER')")
 public class UserController {
-    @Autowired private UserRepo users;
-    @Autowired private EntityManager entities;
+    private final UserRepo users;
+    private final EntityManager entities;
+
+    public UserController(UserRepo users, EntityManager entities) {
+        this.users = users;
+        this.entities = entities;
+    }
 
     @GetMapping("/users")
     public List<User> getAllUsers(@AuthenticationPrincipal User actor) {

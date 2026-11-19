@@ -2,7 +2,7 @@ package com.dev.desktop.manager;
 
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.manager.ManagerApiClient.Campaign;
-import com.dev.desktop.manager.ManagerApiClient.Choice;
+import com.dev.desktop.manager.ManagerApiClient.TemplateOption;
 import com.dev.desktop.manager.ManagerApiClient.Person;
 import com.dev.desktop.user.UserRole;
 import javafx.application.Platform;
@@ -28,7 +28,7 @@ public class CampaignEditorController {
     @FXML private VBox editorRoot;
     @FXML private VBox formFields;
     @FXML private TextField nameField;
-    @FXML private ComboBox<Choice> templateField;
+    @FXML private ComboBox<TemplateOption> templateField;
     @FXML private ComboBox<Person> analystField;
     @FXML private TextField employeeSearch;
     @FXML private ListView<Person> availableEmployees;
@@ -57,14 +57,14 @@ public class CampaignEditorController {
     }
 
     public void configure(ManagerApiClient api, LoginSession session, Long organizationId,
-                          List<Choice> templates, List<Person> people, Campaign campaign) {
+                          List<TemplateOption> templates, List<Person> people, Campaign campaign) {
         this.api = api;
         this.session = session;
         this.organizationId = organizationId;
         templateField.getItems().setAll(templates);
         analystField.getItems().setAll(people.stream()
-                .filter(person -> person.role().equals(UserRole.CYBERSECURITY_ANALYST.name())).toList());
-        employees.setAll(people.stream().filter(person -> person.role().equals(UserRole.EMPLOYEE.name())).toList());
+                .filter(person -> person.role() == UserRole.CYBERSECURITY_ANALYST).toList());
+        employees.setAll(people.stream().filter(person -> person.role() == UserRole.EMPLOYEE).toList());
         if (campaign != null) {
             campaignId = campaign.id();
             nameField.setText(campaign.name());
@@ -114,7 +114,7 @@ public class CampaignEditorController {
             return;
         }
         String name = nameField.getText().trim();
-        Choice template = templateField.getValue();
+        TemplateOption template = templateField.getValue();
         Person analyst = analystField.getValue();
         if (name.isEmpty() || template == null || analyst == null || organizationId == null) {
             editorMessage.setText("Enter a name, select a template and an analyst from your organization.");

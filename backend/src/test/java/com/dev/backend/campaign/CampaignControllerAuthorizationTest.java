@@ -28,6 +28,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.FilterChainProxy;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
@@ -103,8 +104,8 @@ class CampaignControllerAuthorizationTest {
         }
 
         @Bean
-        CampaignController controller() {
-            return new CampaignController();
+        CampaignController controller(CampaignService campaigns, CampaignDeliveryService deliveries) {
+            return new CampaignController(campaigns, deliveries);
         }
     }
 
@@ -114,7 +115,7 @@ class CampaignControllerAuthorizationTest {
         Organization organization = new Organization(1L);
         User manager = user(1L, UserRole.CYBERSECURITY_MANAGER, organization);
         User analyst = user(2L, UserRole.CYBERSECURITY_ANALYST, organization);
-        Campaign campaign = new Campaign(1L, "Training", mock(PhishingTemplate.class),
+        Campaign campaign = new Campaign("Training", mock(PhishingTemplate.class),
                 manager, analyst, List.of());
         if (!operation.equals("start")) {
             campaign.start(analyst);
@@ -180,7 +181,9 @@ class CampaignControllerAuthorizationTest {
         User analyst = user(2L, UserRole.CYBERSECURITY_ANALYST, organization);
         PhishingTemplate template = new PhishingTemplate(1L, "Template", null, null, null,
                 null, null, null, null, manager);
-        Campaign campaign = new Campaign(1L, "Original", template, manager, analyst, List.of());
+        Campaign campaign = new Campaign("Original", template, manager, analyst, List.of());
+        // As if loaded from the database; an update must keep this ID whatever the request body says.
+        ReflectionTestUtils.setField(campaign, "id", 1L);
         when(auth.authenticate("valid")).thenReturn(manager);
         when(repository.findById(1L)).thenReturn(Optional.of(campaign));
         when(repository.findLockedById(1L)).thenReturn(Optional.of(campaign));

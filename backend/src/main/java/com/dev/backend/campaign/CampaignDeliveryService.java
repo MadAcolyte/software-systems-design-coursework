@@ -1,5 +1,6 @@
 package com.dev.backend.campaign;
 
+import com.dev.backend.email.EmailAddresses;
 import com.dev.backend.error.ConflictException;
 import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.error.NotFoundException;
@@ -7,8 +8,6 @@ import com.dev.backend.repository.CampaignRepo;
 import com.dev.backend.repository.CampaignResultRepo;
 import com.dev.backend.repository.GmailConnectionRepo;
 import com.dev.backend.user.User;
-import jakarta.mail.internet.AddressException;
-import jakarta.mail.internet.InternetAddress;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -118,16 +117,7 @@ public class CampaignDeliveryService {
     }
 
     private void requireSender(String sender) {
-        if (sender == null || sender.isBlank() || sender.contains("\r") || sender.contains("\n")) {
-            throw new InvalidInputException("A valid sender is required");
-        }
-        try {
-            InternetAddress address = new InternetAddress(sender, true);
-            address.validate();
-            if (address.isGroup()) {
-                throw new InvalidInputException("A valid sender is required");
-            }
-        } catch (AddressException exception) {
+        if (!EmailAddresses.isValidSingle(sender)) {
             throw new InvalidInputException("A valid sender is required");
         }
     }

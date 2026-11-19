@@ -9,7 +9,6 @@ import com.dev.backend.repository.UserRepo;
 import com.dev.backend.template.PhishingTemplate;
 import com.dev.backend.user.User;
 import com.dev.backend.user.UserRole;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,15 +21,15 @@ import java.util.List;
  */
 @Service
 public class CampaignService {
+    private final CampaignRepo campaignRepo;
+    private final TemplateRepo templateRepo;
+    private final UserRepo userRepo;
 
-    @Autowired
-    private CampaignRepo campaignRepo;
-
-    @Autowired
-    private TemplateRepo templateRepo;
-
-    @Autowired
-    private UserRepo userRepo;
+    public CampaignService(CampaignRepo campaignRepo, TemplateRepo templateRepo, UserRepo userRepo) {
+        this.campaignRepo = campaignRepo;
+        this.templateRepo = templateRepo;
+        this.userRepo = userRepo;
+    }
 
     /** Managers see their organization's campaigns; analysts see only their assigned campaigns. */
     @Transactional(readOnly = true)
@@ -68,7 +67,8 @@ public class CampaignService {
     @Transactional
     public Campaign updateCampaign(Long id, CampaignConfiguration request, User actor) {
         Campaign campaign = lockCampaign(id);
-        CampaignAccess.requireCanRead(campaign, actor);
+        // Check before the lookups below, so a foreign manager gets 403 rather than "Template not found".
+        CampaignAccess.requireManager(campaign.getOrganization(), actor);
         campaign.update(actor, request.name(), findTemplate(request.templateId(), actor),
                 findUser(request.analystId()), findTargets(request.targetIds()));
         return campaignRepo.save(campaign);

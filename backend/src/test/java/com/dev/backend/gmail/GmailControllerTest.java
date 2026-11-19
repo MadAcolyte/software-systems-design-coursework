@@ -126,6 +126,6 @@ class GmailControllerTest {
         @Bean AuthService auth() { return mock(AuthService.class); }
         @Bean GmailOAuthService oauth() { return mock(GmailOAuthService.class); }
         @Bean BearerAuthFilter filter(AuthService auth) { return new BearerAuthFilter(auth); }
-        @Bean GmailController controller() { return new GmailController(); }
+        @Bean GmailController controller(GmailOAuthService oauth) { return new GmailController(oauth); }
     }
 }

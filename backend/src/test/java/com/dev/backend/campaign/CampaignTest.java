@@ -24,7 +24,7 @@ class CampaignTest {
     void creationAlwaysProducesDraftAndProtectsTargetList() {
         var targets = new ArrayList<User>();
         targets.add(analyst);
-        var campaign = new Campaign(1L, "Campaign", template, manager, analyst, targets);
+        var campaign = new Campaign("Campaign", template, manager, analyst, targets);
         targets.clear();
         assertEquals(CampaignStatus.DRAFT, campaign.getStatus());
         assertNull(campaign.getCompletedAt());
@@ -33,7 +33,7 @@ class CampaignTest {
         assertEquals(List.of(analyst), campaign.getTargets());
         assertThrows(UnsupportedOperationException.class, () -> campaign.getTargets().clear());
         assertThrows(PermissionDeniedException.class,
-                () -> new Campaign(2L, "Invalid", template, analyst, analyst, List.of()));
+                () -> new Campaign("Invalid", template, analyst, analyst, List.of()));
     }
 
     @Test
@@ -122,7 +122,7 @@ class CampaignTest {
     }
 
     private Campaign campaign() {
-        return new Campaign(1L, "Campaign", template, manager, analyst, List.of());
+        return new Campaign("Campaign", template, manager, analyst, List.of());
     }
 
     private static User user(Long id, UserRole role, Organization organization) {
