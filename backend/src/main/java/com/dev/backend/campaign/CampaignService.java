@@ -45,7 +45,7 @@ public class CampaignService {
             CampaignAccess.requireValidCreator(actor);
             campaigns = campaignRepo.findAllByOrganization_Id(actor.requireOrganizationId());
         }
-        campaigns.forEach(Campaign::requireScopedConfiguration);
+        campaigns.forEach(Campaign::requireSingleOrganization);
         return campaigns;
     }
 
@@ -54,7 +54,7 @@ public class CampaignService {
     public Campaign getCampaignById(Long id, User actor) {
         Campaign campaign = findCampaign(id);
         CampaignAccess.requireCanRead(campaign, actor);
-        campaign.requireScopedConfiguration();
+        campaign.requireSingleOrganization();
         return campaign;
     }
 
@@ -78,7 +78,7 @@ public class CampaignService {
     public Campaign deleteCampaign(Long id, User actor) {
         Campaign campaign = lockCampaign(id);
         campaign.requireDeletableBy(actor);
-        campaign.requireScopedConfiguration();
+        campaign.requireSingleOrganization();
         campaignRepo.delete(campaign);
         return campaign;
     }

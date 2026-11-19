@@ -54,7 +54,7 @@ public class CampaignDeliveryService {
                 .orElseThrow(() -> new NotFoundException("Campaign not found"));
         CampaignAccess.requireAssignedAnalyst(campaign.getOrganization(), campaign.getAnalyst(), actor);
         // Reject legacy cross-organization targets here with a 409, before CampaignResult's invariant guard.
-        campaign.requireScopedConfiguration();
+        campaign.requireSingleOrganization();
         campaign.requireActive();
         requireSender(sender);
         if (campaign.getTemplate().getSubject() == null || campaign.getTemplate().getBodyHtml() == null) {

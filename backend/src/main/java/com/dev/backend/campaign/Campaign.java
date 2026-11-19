@@ -89,12 +89,18 @@ public class Campaign {
     }
 
     // Old rows can predate tenant checks. Withhold inconsistent records until a manager repairs the draft.
-    void requireScopedConfiguration() {
-        if (template.getCreatedBy() == null || !organization.equals(template.getCreatedBy().getOrganization())
-                || !organization.equals(createdBy.getOrganization()) || !organization.equals(analyst.getOrganization())
-                || targets.stream().anyMatch(target -> !organization.equals(target.getOrganization()))) {
+    void requireSingleOrganization() {
+        boolean everyoneBelongs = belongsToOrganization(template.getCreatedBy())
+                && belongsToOrganization(createdBy)
+                && belongsToOrganization(analyst)
+                && targets.stream().allMatch(this::belongsToOrganization);
+        if (!everyoneBelongs) {
             throw new ConflictException("Campaign " + id + " contains an invalid organization assignment");
         }
+    }
+
+    private boolean belongsToOrganization(User user) {
+        return user != null && organization.equals(user.getOrganization());
     }
 
     public void update(User actor, String name, PhishingTemplate template, User analyst, List<User> targets) {
