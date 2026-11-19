@@ -1,0 +1,50 @@
+package com.dev.backend.gmail;
+
+import com.dev.backend.organization.Organization;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.*;
+import lombok.Getter;
+
+import java.time.Instant;
+import java.util.Objects;
+
+@Entity
+@Table(name = "gmail_connections")
+@Getter
+public class GmailConnection {
+    @Id
+    @GeneratedValue
+    private Long id;
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "organization_id", nullable = false, unique = true, updatable = false)
+    private Organization organization;
+    @JsonIgnore
+    @Lob
+    @Column(nullable = false)
+    private String encryptedRefreshToken;
+    @Column(nullable = false, length = 2048)
+    private String grantedScopes;
+    @Column(nullable = false, updatable = false)
+    private Instant connectedAt;
+
+    protected GmailConnection() {
+    }
+
+    public GmailConnection(Organization organization,
+                           String encryptedRefreshToken,
+                           String grantedScopes) {
+        this.organization = Objects.requireNonNull(
+                organization, "Organization is required");
+
+        if (encryptedRefreshToken == null || encryptedRefreshToken.isBlank()) {
+            throw new IllegalArgumentException("Encrypted refresh token is required");
+        }
+        if (grantedScopes == null || grantedScopes.isBlank()) {
+            throw new IllegalArgumentException("Granted scopes are required");
+        }
+
+        this.encryptedRefreshToken = encryptedRefreshToken;
+        this.grantedScopes = grantedScopes;
+        this.connectedAt = Instant.now();
+    }
+}

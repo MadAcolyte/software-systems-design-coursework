@@ -1,0 +1,690 @@
+diff --git a/backend/src/main/java/com/dev/backend/campaign/Campaign.java b/backend/src/main/java/com/dev/backend/campaign/Campaign.java
+--- a/backend/src/main/java/com/dev/backend/campaign/Campaign.java	2026-11-19 17:23:52.287240500 +0200
++++ b/backend/src/main/java/com/dev/backend/campaign/Campaign.java	2026-11-19 17:23:53.651944000 +0200
+@@ -1,5 +1,6 @@
+ package com.dev.backend.campaign;
+ 
++import com.dev.backend.error.ConflictException;
+ import com.dev.backend.organization.Organization;
+ import com.dev.backend.template.PhishingTemplate;
+ import com.dev.backend.user.User;
+@@ -89,7 +90,7 @@
+         if (template.getCreatedBy() == null || !organization.equals(template.getCreatedBy().getOrganization())
+                 || !organization.equals(createdBy.getOrganization()) || !organization.equals(analyst.getOrganization())
+                 || targets.stream().anyMatch(target -> !organization.equals(target.getOrganization()))) {
+-            throw new IllegalStateException("Campaign " + id + " contains an invalid organization assignment");
++            throw new ConflictException("Campaign " + id + " contains an invalid organization assignment");
+         }
+     }
+ 
+diff --git a/backend/src/main/java/com/dev/backend/campaign/CampaignDeliveryService.java b/backend/src/main/java/com/dev/backend/campaign/CampaignDeliveryService.java
+--- a/backend/src/main/java/com/dev/backend/campaign/CampaignDeliveryService.java	2026-11-19 17:23:52.787426900 +0200
++++ b/backend/src/main/java/com/dev/backend/campaign/CampaignDeliveryService.java	2026-11-19 17:23:54.194316100 +0200
+@@ -1,15 +1,16 @@
+ package com.dev.backend.campaign;
+ 
++import com.dev.backend.error.ConflictException;
++import com.dev.backend.error.InvalidInputException;
++import com.dev.backend.error.NotFoundException;
+ import com.dev.backend.repository.CampaignRepo;
+ import com.dev.backend.repository.CampaignResultRepo;
+ import com.dev.backend.repository.GmailConnectionRepo;
+ import com.dev.backend.user.User;
+ import jakarta.mail.internet.AddressException;
+ import jakarta.mail.internet.InternetAddress;
+-import org.springframework.http.HttpStatus;
+ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+-import org.springframework.web.server.ResponseStatusException;
+ 
+ import java.time.Duration;
+ import java.time.Instant;
+@@ -36,7 +37,7 @@
+     @Transactional(readOnly = true)
+     public List<CampaignDeliveryRecord> getDeliveries(Long campaignId, User actor) {
+         Campaign campaign = campaigns.findById(campaignId)
+-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found"));
++                .orElseThrow(() -> new NotFoundException("Campaign not found"));
+         CampaignValidator.requireAssignedAnalyst(campaign.getOrganization(), campaign.getAnalyst(), actor);
+         return results.findAllByCampaign_Id(campaignId).stream()
+                 .filter(result -> result.getDeliveryStatus() != null)
+@@ -50,15 +51,17 @@
+     public void enqueue(Long campaignId, User actor, String sender) {
+         // Serialize requests for this campaign before checking existing participant records.
+         Campaign campaign = campaigns.findLockedById(campaignId)
+-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found"));
++                .orElseThrow(() -> new NotFoundException("Campaign not found"));
+         CampaignValidator.requireAssignedAnalyst(campaign.getOrganization(), campaign.getAnalyst(), actor);
++        // Reject legacy cross-organization targets here with a 409, before CampaignResult's invariant guard.
++        campaign.requireScopedConfiguration();
+         CampaignValidator.requireStatus(campaign.getStatus(), CampaignStatus.ACTIVE);
+         requireSender(sender);
+         if (campaign.getTemplate().getSubject() == null || campaign.getTemplate().getBodyHtml() == null) {
+-            throw new IllegalArgumentException("Email subject and HTML body are required");
++            throw new InvalidInputException("Email subject and HTML body are required");
+         }
+         if (connections.findByOrganization_Id(campaign.getOrganization().getId()).isEmpty()) {
+-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Organization has no Gmail connection");
++            throw new ConflictException("Organization has no Gmail connection");
+         }
+         queueParticipants(campaign, sender);
+     }
+@@ -116,16 +119,16 @@
+ 
+     private void requireSender(String sender) {
+         if (sender == null || sender.isBlank() || sender.contains("\r") || sender.contains("\n")) {
+-            throw new IllegalArgumentException("A valid sender is required");
++            throw new InvalidInputException("A valid sender is required");
+         }
+         try {
+             InternetAddress address = new InternetAddress(sender, true);
+             address.validate();
+             if (address.isGroup()) {
+-                throw new IllegalArgumentException("A valid sender is required");
++                throw new InvalidInputException("A valid sender is required");
+             }
+         } catch (AddressException exception) {
+-            throw new IllegalArgumentException("A valid sender is required");
++            throw new InvalidInputException("A valid sender is required");
+         }
+     }
+ }
+diff --git a/backend/src/main/java/com/dev/backend/campaign/CampaignExceptionHandler.java b/backend/src/main/java/com/dev/backend/campaign/CampaignExceptionHandler.java
+--- a/backend/src/main/java/com/dev/backend/campaign/CampaignExceptionHandler.java	2026-11-19 17:23:53.011289400 +0200
++++ b/backend/src/main/java/com/dev/backend/campaign/CampaignExceptionHandler.java	1970-01-01 02:00:00.000000000 +0200
+@@ -1,23 +0,0 @@
+-package com.dev.backend.campaign;
+-
+-import org.springframework.http.HttpStatus;
+-import org.springframework.web.bind.annotation.ExceptionHandler;
+-import org.springframework.web.bind.annotation.ResponseStatus;
+-import org.springframework.web.bind.annotation.RestControllerAdvice;
+-
+-@RestControllerAdvice(assignableTypes = CampaignController.class)
+-public class CampaignExceptionHandler {
+-    @ExceptionHandler(IllegalArgumentException.class)
+-    @ResponseStatus(HttpStatus.BAD_REQUEST)
+-    public void handleInvalidConfiguration(IllegalArgumentException exception) {
+-    }
+-
+-    @ExceptionHandler(IllegalStateException.class)
+-    @ResponseStatus(HttpStatus.CONFLICT)
+-    public void handleInvalidStatus(IllegalStateException exception) {
+-    }
+-    @ExceptionHandler(SecurityException.class)
+-    @ResponseStatus(HttpStatus.FORBIDDEN)
+-    public void handleForbidden(SecurityException exception) {
+-    }
+-}
+diff --git a/backend/src/main/java/com/dev/backend/campaign/CampaignService.java b/backend/src/main/java/com/dev/backend/campaign/CampaignService.java
+--- a/backend/src/main/java/com/dev/backend/campaign/CampaignService.java	2026-11-19 17:23:52.573794700 +0200
++++ b/backend/src/main/java/com/dev/backend/campaign/CampaignService.java	2026-11-19 17:23:54.052936300 +0200
+@@ -1,5 +1,8 @@
+ package com.dev.backend.campaign;
+ 
++import com.dev.backend.error.InvalidInputException;
++import com.dev.backend.error.NotFoundException;
++import com.dev.backend.error.PermissionDeniedException;
+ import com.dev.backend.repository.CampaignRepo;
+ import com.dev.backend.repository.TemplateRepo;
+ import com.dev.backend.repository.UserRepo;
+@@ -7,10 +10,8 @@
+ import com.dev.backend.user.User;
+ import com.dev.backend.user.UserRole;
+ import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.http.HttpStatus;
+ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+-import org.springframework.web.server.ResponseStatusException;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -37,7 +38,7 @@
+         List<Campaign> campaigns;
+         if (actor != null && actor.getRole() == UserRole.CYBERSECURITY_ANALYST) {
+             if (actor.getId() == null) {
+-                throw new SecurityException("An organization analyst is required");
++                throw new PermissionDeniedException("An organization analyst is required");
+             }
+             campaigns = campaignRepo.findAllByOrganization_IdAndAnalyst_Id(actor.requireOrganizationId(), actor.getId());
+         } else {
+@@ -105,33 +106,33 @@
+ 
+     private Campaign lockCampaign(Long id) {
+         return campaignRepo.findLockedById(id)
+-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found"));
++                .orElseThrow(() -> new NotFoundException("Campaign not found"));
+     }
+ 
+     private Campaign findCampaign(Long id) {
+         return campaignRepo.findById(id)
+-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found"));
++                .orElseThrow(() -> new NotFoundException("Campaign not found"));
+     }
+ 
+     private PhishingTemplate findTemplate(Long id, User actor) {
+         if (id == null) {
+-            throw new IllegalArgumentException("Template ID is required");
++            throw new InvalidInputException("Template ID is required");
+         }
+         return templateRepo.findByIdAndCreatedBy_Organization_Id(id, actor.requireOrganizationId())
+-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Template not found"));
++                .orElseThrow(() -> new NotFoundException("Template not found"));
+     }
+ 
+     private User findUser(Long id) {
+         if (id == null) {
+-            throw new IllegalArgumentException("User ID is required");
++            throw new InvalidInputException("User ID is required");
+         }
+         return userRepo.findById(id)
+-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
++                .orElseThrow(() -> new NotFoundException("User not found"));
+     }
+ 
+     private List<User> findTargets(List<Long> ids) {
+         if (ids == null) {
+-            throw new IllegalArgumentException("Target IDs are required");
++            throw new InvalidInputException("Target IDs are required");
+         }
+         List<User> targets = new ArrayList<>();
+         for (Long id : ids) {
+diff --git a/backend/src/main/java/com/dev/backend/campaign/CampaignValidator.java b/backend/src/main/java/com/dev/backend/campaign/CampaignValidator.java
+--- a/backend/src/main/java/com/dev/backend/campaign/CampaignValidator.java	2026-11-19 17:23:52.432204100 +0200
++++ b/backend/src/main/java/com/dev/backend/campaign/CampaignValidator.java	2026-11-19 17:23:53.901871000 +0200
+@@ -1,5 +1,8 @@
+ package com.dev.backend.campaign;
+ 
++import com.dev.backend.error.ConflictException;
++import com.dev.backend.error.InvalidInputException;
++import com.dev.backend.error.PermissionDeniedException;
+ import com.dev.backend.organization.Organization;
+ import com.dev.backend.template.PhishingTemplate;
+ import com.dev.backend.user.User;
+@@ -40,7 +43,7 @@
+     static void requireValidConfiguration(Organization organization, String name,
+                                           PhishingTemplate template, User analyst) {
+         if (name == null || name.isBlank()) {
+-            throw new IllegalArgumentException("Campaign name is required");
++            throw new InvalidInputException("Campaign name is required");
+         }
+         Objects.requireNonNull(template, "Template is required");
+         requireRole(analyst, UserRole.CYBERSECURITY_ANALYST);
+@@ -57,7 +60,7 @@
+         requireRole(actor, UserRole.CYBERSECURITY_ANALYST);
+         requireSameOrganization(organization, actor);
+         if (!analyst.getId().equals(actor.getId())) {
+-            throw new SecurityException("Only the assigned analyst can operate this campaign");
++            throw new PermissionDeniedException("Only the assigned analyst can operate this campaign");
+         }
+     }
+ 
+@@ -67,18 +70,18 @@
+                 return;
+             }
+         }
+-        throw new IllegalStateException("Operation is not allowed while campaign is " + status);
++        throw new ConflictException("Operation is not allowed while campaign is " + status);
+     }
+ 
+     static void requireSameOrganization(Organization organization, User user) {
+         if (!organization.equals(user.getOrganization())) {
+-            throw new SecurityException("User must belong to the campaign organization");
++            throw new PermissionDeniedException("User must belong to the campaign organization");
+         }
+     }
+ 
+     private static void requireRole(User user, UserRole role) {
+         if (user == null || user.getRole() != role) {
+-            throw new SecurityException("Required role: " + role);
++            throw new PermissionDeniedException("Required role: " + role);
+         }
+     }
+ }
+diff --git a/backend/src/main/java/com/dev/backend/error/ApiExceptionHandler.java b/backend/src/main/java/com/dev/backend/error/ApiExceptionHandler.java
+--- a/backend/src/main/java/com/dev/backend/error/ApiExceptionHandler.java	1970-01-01 02:00:00.000000000 +0200
++++ b/backend/src/main/java/com/dev/backend/error/ApiExceptionHandler.java	2026-11-19 17:23:54.856685700 +0200
+@@ -0,0 +1,41 @@
++package com.dev.backend.error;
++
++import org.springframework.http.HttpStatus;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.ExceptionHandler;
++import org.springframework.web.bind.annotation.RestControllerAdvice;
++
++import java.util.Map;
++
++/**
++ * Maps domain exceptions to HTTP responses for every controller.
++ * Other exceptions are deliberately not handled here: an unexpected IllegalStateException
++ * or NullPointerException is a bug and must surface as a 500, not as a believable 4xx.
++ */
++@RestControllerAdvice
++public class ApiExceptionHandler {
++    @ExceptionHandler(InvalidInputException.class)
++    public ResponseEntity<Map<String, String>> handleInvalidInput(InvalidInputException exception) {
++        return error(HttpStatus.BAD_REQUEST, exception);
++    }
++
++    @ExceptionHandler(PermissionDeniedException.class)
++    public ResponseEntity<Map<String, String>> handlePermissionDenied(PermissionDeniedException exception) {
++        return error(HttpStatus.FORBIDDEN, exception);
++    }
++
++    @ExceptionHandler(NotFoundException.class)
++    public ResponseEntity<Map<String, String>> handleNotFound(NotFoundException exception) {
++        return error(HttpStatus.NOT_FOUND, exception);
++    }
++
++    @ExceptionHandler(ConflictException.class)
++    public ResponseEntity<Map<String, String>> handleConflict(ConflictException exception) {
++        return error(HttpStatus.CONFLICT, exception);
++    }
++
++    // Same {"error": ...} shape as the 401/403 bodies written by the security layer.
++    private ResponseEntity<Map<String, String>> error(HttpStatus status, RuntimeException exception) {
++        return ResponseEntity.status(status).body(Map.of("error", exception.getMessage()));
++    }
++}
+diff --git a/backend/src/main/java/com/dev/backend/error/ConflictException.java b/backend/src/main/java/com/dev/backend/error/ConflictException.java
+--- a/backend/src/main/java/com/dev/backend/error/ConflictException.java	1970-01-01 02:00:00.000000000 +0200
++++ b/backend/src/main/java/com/dev/backend/error/ConflictException.java	2026-11-19 17:23:55.049785700 +0200
+@@ -0,0 +1,8 @@
++package com.dev.backend.error;
++
++/** The request is valid, but the current state of the data does not allow it (for example a non-draft edit). */
++public class ConflictException extends RuntimeException {
++    public ConflictException(String message) {
++        super(message);
++    }
++}
+diff --git a/backend/src/main/java/com/dev/backend/error/InvalidInputException.java b/backend/src/main/java/com/dev/backend/error/InvalidInputException.java
+--- a/backend/src/main/java/com/dev/backend/error/InvalidInputException.java	1970-01-01 02:00:00.000000000 +0200
++++ b/backend/src/main/java/com/dev/backend/error/InvalidInputException.java	2026-11-19 17:23:55.193815800 +0200
+@@ -0,0 +1,8 @@
++package com.dev.backend.error;
++
++/** The caller sent missing or malformed data; the request can succeed once the input is corrected. */
++public class InvalidInputException extends RuntimeException {
++    public InvalidInputException(String message) {
++        super(message);
++    }
++}
+diff --git a/backend/src/main/java/com/dev/backend/error/NotFoundException.java b/backend/src/main/java/com/dev/backend/error/NotFoundException.java
+--- a/backend/src/main/java/com/dev/backend/error/NotFoundException.java	1970-01-01 02:00:00.000000000 +0200
++++ b/backend/src/main/java/com/dev/backend/error/NotFoundException.java	2026-11-19 17:23:55.330020900 +0200
+@@ -0,0 +1,8 @@
++package com.dev.backend.error;
++
++/** The requested item does not exist or is outside the caller's organization. */
++public class NotFoundException extends RuntimeException {
++    public NotFoundException(String message) {
++        super(message);
++    }
++}
+diff --git a/backend/src/main/java/com/dev/backend/error/PermissionDeniedException.java b/backend/src/main/java/com/dev/backend/error/PermissionDeniedException.java
+--- a/backend/src/main/java/com/dev/backend/error/PermissionDeniedException.java	1970-01-01 02:00:00.000000000 +0200
++++ b/backend/src/main/java/com/dev/backend/error/PermissionDeniedException.java	2026-11-19 17:23:55.553205300 +0200
+@@ -0,0 +1,8 @@
++package com.dev.backend.error;
++
++/** The authenticated user is not allowed to perform this operation on this data. */
++public class PermissionDeniedException extends RuntimeException {
++    public PermissionDeniedException(String message) {
++        super(message);
++    }
++}
+diff --git a/backend/src/main/java/com/dev/backend/template/PhishingTemplateController.java b/backend/src/main/java/com/dev/backend/template/PhishingTemplateController.java
+--- a/backend/src/main/java/com/dev/backend/template/PhishingTemplateController.java	2026-11-19 17:23:53.493033800 +0200
++++ b/backend/src/main/java/com/dev/backend/template/PhishingTemplateController.java	2026-11-19 17:23:54.681966000 +0200
+@@ -1,15 +1,16 @@
+ package com.dev.backend.template;
+ 
++import com.dev.backend.error.ConflictException;
++import com.dev.backend.error.InvalidInputException;
++import com.dev.backend.error.NotFoundException;
+ import com.dev.backend.repository.TemplateRepo;
+ import com.dev.backend.user.User;
+ import jakarta.persistence.EntityManager;
+ import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.http.HttpStatus;
+ import org.springframework.security.access.prepost.PreAuthorize;
+ import org.springframework.security.core.annotation.AuthenticationPrincipal;
+ import org.springframework.transaction.annotation.Transactional;
+ import org.springframework.web.bind.annotation.*;
+-import org.springframework.web.server.ResponseStatusException;
+ 
+ import java.time.Instant;
+ import java.util.List;
+@@ -30,7 +31,7 @@
+     @PreAuthorize("hasAnyAuthority('CYBERSECURITY_ENGINEER','CYBERSECURITY_MANAGER')")
+     public PhishingTemplate getTemplateById(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+         return templates.findByIdAndCreatedBy_Organization_Id(id, actor.requireOrganizationId())
+-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Template not found"));
++                .orElseThrow(() -> new NotFoundException("Template not found"));
+     }
+ 
+     public record TemplateRequest(Long id, String name, String description, String subject, String bodyHtml,
+@@ -41,10 +42,10 @@
+     public PhishingTemplate createTemplate(@RequestBody TemplateRequest request, @AuthenticationPrincipal User actor) {
+         actor.requireOrganizationId();
+         if (request.id() == null) {
+-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Template ID is required");
++            throw new InvalidInputException("Template ID is required");
+         }
+         if (templates.existsById(request.id())) {
+-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Template ID unavailable");
++            throw new ConflictException("Template ID unavailable");
+         }
+         Instant now = Instant.now();
+         PhishingTemplate template = new PhishingTemplate(request.id(), request.name(), request.description(),
+diff --git a/backend/src/main/java/com/dev/backend/user/User.java b/backend/src/main/java/com/dev/backend/user/User.java
+--- a/backend/src/main/java/com/dev/backend/user/User.java	2026-11-19 17:23:53.159895600 +0200
++++ b/backend/src/main/java/com/dev/backend/user/User.java	2026-11-19 17:23:54.331961700 +0200
+@@ -1,5 +1,6 @@
+ package com.dev.backend.user;
+ 
++import com.dev.backend.error.PermissionDeniedException;
+ import com.dev.backend.organization.Organization;
+ import com.fasterxml.jackson.annotation.JsonProperty;
+ import jakarta.persistence.Entity;
+@@ -11,8 +12,6 @@
+ import jakarta.persistence.Table;
+ import lombok.Getter;
+ import lombok.Setter;
+-import org.springframework.http.HttpStatus;
+-import org.springframework.web.server.ResponseStatusException;
+ 
+ import java.time.Instant;
+ 
+@@ -42,8 +41,7 @@
+ 
+     public Long requireOrganizationId() {
+         if (organization == null || organization.getId() == null) {
+-            throw new ResponseStatusException(
+-                    HttpStatus.FORBIDDEN, "Organization membership is required");
++            throw new PermissionDeniedException("Organization membership is required");
+         }
+         return organization.getId();
+     }
+diff --git a/backend/src/main/java/com/dev/backend/user/UserController.java b/backend/src/main/java/com/dev/backend/user/UserController.java
+--- a/backend/src/main/java/com/dev/backend/user/UserController.java	2026-11-19 17:23:53.347908100 +0200
++++ b/backend/src/main/java/com/dev/backend/user/UserController.java	2026-11-19 17:23:54.517733900 +0200
+@@ -1,5 +1,8 @@
+ package com.dev.backend.user;
+ 
++import com.dev.backend.error.ConflictException;
++import com.dev.backend.error.InvalidInputException;
++import com.dev.backend.error.NotFoundException;
+ import com.dev.backend.repository.UserRepo;
+ import jakarta.persistence.EntityManager;
+ import org.springframework.beans.factory.annotation.Autowired;
+@@ -8,7 +11,6 @@
+ import org.springframework.security.core.annotation.AuthenticationPrincipal;
+ import org.springframework.transaction.annotation.Transactional;
+ import org.springframework.web.bind.annotation.*;
+-import org.springframework.web.server.ResponseStatusException;
+ 
+ import java.time.Instant;
+ import java.util.List;
+@@ -37,7 +39,7 @@
+     @GetMapping("/users/{id}")
+     public User getUserById(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+         return users.findByIdAndOrganization_Id(id, actor.requireOrganizationId())
+-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
++                .orElseThrow(() -> new NotFoundException("User not found"));
+     }
+ 
+     public record NewUser(Long id, String name, String surname, String email, String passwordHash, UserRole role) {
+@@ -53,10 +55,10 @@
+     public User createUser(@RequestBody NewUser request, @AuthenticationPrincipal User actor) {
+         actor.requireOrganizationId();
+         if (request.id() == null || request.role() == null) {
+-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User ID and role are required");
++            throw new InvalidInputException("User ID and role are required");
+         }
+         if (users.existsById(request.id())) {
+-            throw new ResponseStatusException(HttpStatus.CONFLICT, "User ID unavailable");
++            throw new ConflictException("User ID unavailable");
+         }
+         User user = new User(request.id(), request.name(), request.surname(), request.email(),
+                 request.passwordHash(), null, Instant.now(), request.role(), actor.getOrganization());
+diff --git a/backend/src/test/java/com/dev/backend/campaign/CampaignConcurrencyTest.java b/backend/src/test/java/com/dev/backend/campaign/CampaignConcurrencyTest.java
+--- a/backend/src/test/java/com/dev/backend/campaign/CampaignConcurrencyTest.java	2026-11-19 17:23:56.363439900 +0200
++++ b/backend/src/test/java/com/dev/backend/campaign/CampaignConcurrencyTest.java	2026-11-19 17:23:55.850237600 +0200
+@@ -1,5 +1,6 @@
+ package com.dev.backend.campaign;
+ 
++import com.dev.backend.error.ConflictException;
+ import com.dev.backend.organization.Organization;
+ import com.dev.backend.repository.CampaignRepo;
+ import com.dev.backend.template.PhishingTemplate;
+@@ -70,7 +71,7 @@
+                 try {
+                     second.run();
+                     return true;
+-                } catch (IllegalStateException conflict) {
++                } catch (ConflictException conflict) {
+                     assertTrue(conflict.getMessage().startsWith("Operation is not allowed while campaign is "));
+                     return false;
+                 }
+diff --git a/backend/src/test/java/com/dev/backend/campaign/CampaignControllerAuthorizationTest.java b/backend/src/test/java/com/dev/backend/campaign/CampaignControllerAuthorizationTest.java
+--- a/backend/src/test/java/com/dev/backend/campaign/CampaignControllerAuthorizationTest.java	2026-11-19 17:24:03.488891900 +0200
++++ b/backend/src/test/java/com/dev/backend/campaign/CampaignControllerAuthorizationTest.java	2026-11-19 17:23:56.125186300 +0200
+@@ -3,6 +3,7 @@
+ import com.dev.backend.auth.AuthService;
+ import com.dev.backend.auth.BearerAuthFilter;
+ import com.dev.backend.auth.SecurityConfig;
++import com.dev.backend.error.ApiExceptionHandler;
+ import com.dev.backend.organization.Organization;
+ import com.dev.backend.repository.CampaignRepo;
+ import com.dev.backend.repository.CampaignResultRepo;
+@@ -68,7 +69,7 @@
+     @Configuration
+     @EnableWebMvc
+     @EnableWebSecurity
+-    @Import({SecurityConfig.class, CampaignService.class, CampaignDeliveryService.class, CampaignExceptionHandler.class})
++    @Import({SecurityConfig.class, CampaignService.class, CampaignDeliveryService.class, ApiExceptionHandler.class})
+     static class TestConfig {
+         @Bean
+         CampaignRepo repository() {
+@@ -258,6 +259,33 @@
+                 .andExpect(status().isConflict());
+         verify(repository, never()).delete(campaign);
+     }
++
++    @Test
++    void domainErrorsReturnJsonBodyWithReason() throws Exception {
++        prepareCampaign();
++        mvc.perform(get("/campaigns/99").header("Authorization", "Bearer valid"))
++                .andExpect(status().isNotFound())
++                .andExpect(jsonPath("$.error").value("Campaign not found"));
++        mvc.perform(post("/campaigns").contentType("application/json").content("{}")
++                        .header("Authorization", "Bearer valid"))
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.error").value("Template ID is required"));
++        when(auth.authenticate("valid")).thenReturn(user(9L, UserRole.CYBERSECURITY_MANAGER, new Organization(2L)));
++        mvc.perform(get("/campaigns/1").header("Authorization", "Bearer valid"))
++                .andExpect(status().isForbidden())
++                .andExpect(jsonPath("$.error").value("User must belong to the campaign organization"));
++    }
++
++    @Test
++    void unexpectedStandardExceptionsAreNotReportedAsClientErrors() throws Exception {
++        prepareCampaign();
++        // Before the global handler, any IllegalStateException became a 409 and hid the bug.
++        when(repository.findById(1L)).thenThrow(new IllegalStateException("Unexpected failure"));
++        Exception failure = assertThrows(Exception.class, () -> mvc.perform(
++                get("/campaigns/1").header("Authorization", "Bearer valid")));
++        assertInstanceOf(IllegalStateException.class, failure.getCause());
++    }
++
+     @Test
+     void sendRequiresAssignedAnalystAndQueuesWithoutChangingCampaignStatus() throws Exception {
+         Campaign campaign = prepareCampaign();
+diff --git a/backend/src/test/java/com/dev/backend/campaign/CampaignDeliveryIntegrationTest.java b/backend/src/test/java/com/dev/backend/campaign/CampaignDeliveryIntegrationTest.java
+--- a/backend/src/test/java/com/dev/backend/campaign/CampaignDeliveryIntegrationTest.java	2026-11-19 17:23:56.490923300 +0200
++++ b/backend/src/test/java/com/dev/backend/campaign/CampaignDeliveryIntegrationTest.java	2026-11-19 17:23:55.952340000 +0200
+@@ -1,5 +1,7 @@
+ package com.dev.backend.campaign;
+ 
++import com.dev.backend.error.ConflictException;
++import com.dev.backend.error.InvalidInputException;
+ import com.dev.backend.gmail.GmailConnection;
+ import com.dev.backend.gmail.GmailSender;
+ import com.dev.backend.organization.Organization;
+@@ -194,11 +196,10 @@
+ 
+     @Test
+     void missingConnectionAndInvalidSenderLeaveQueueEmpty() {
+-        assertThrows(IllegalArgumentException.class, () -> deliveries.enqueue(campaignId, analyst,
++        assertThrows(InvalidInputException.class, () -> deliveries.enqueue(campaignId, analyst,
+                 "sender@example.com\r\nBcc: other@example.com"));
+         connections.deleteAll();
+-        ResponseStatusException error = assertThrows(ResponseStatusException.class, this::enqueue);
+-        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
++        assertThrows(ConflictException.class, this::enqueue);
+         assertEquals(0, results.count());
+     }
+ 
+diff --git a/backend/src/test/java/com/dev/backend/campaign/CampaignTest.java b/backend/src/test/java/com/dev/backend/campaign/CampaignTest.java
+--- a/backend/src/test/java/com/dev/backend/campaign/CampaignTest.java	2026-11-19 17:23:56.227122800 +0200
++++ b/backend/src/test/java/com/dev/backend/campaign/CampaignTest.java	2026-11-19 17:23:55.662361500 +0200
+@@ -1,5 +1,7 @@
+ package com.dev.backend.campaign;
+ 
++import com.dev.backend.error.ConflictException;
++import com.dev.backend.error.PermissionDeniedException;
+ import com.dev.backend.organization.Organization;
+ import com.dev.backend.template.PhishingTemplate;
+ import com.dev.backend.user.User;
+@@ -30,7 +32,7 @@
+         assertSame(manager, campaign.getCreatedBy());
+         assertEquals(List.of(analyst), campaign.getTargets());
+         assertThrows(UnsupportedOperationException.class, () -> campaign.getTargets().clear());
+-        assertThrows(SecurityException.class,
++        assertThrows(PermissionDeniedException.class,
+                 () -> new Campaign(2L, "Invalid", template, analyst, analyst, List.of()));
+     }
+ 
+@@ -46,7 +48,7 @@
+     void rejectsMixedOrganizationTargetsBeforeChangingAnyDraftFields() {
+         var original = new Campaign("Original", template, manager, analyst, List.of(analyst, analyst));
+         var foreign = user(5L, UserRole.EMPLOYEE, new Organization(2L));
+-        assertThrows(SecurityException.class,
++        assertThrows(PermissionDeniedException.class,
+                 () -> original.update(manager, "Changed", template, analyst, List.of(analyst, foreign)));
+         assertEquals("Original", original.getName());
+         assertEquals(List.of(analyst, analyst), original.getTargets());
+@@ -56,7 +58,7 @@
+     void foreignManagersAndNonManagersCannotManageCampaign() {
+         var campaign = campaign();
+         for (User actor : List.of(analyst, user(3L, UserRole.CYBERSECURITY_MANAGER, new Organization(2L)))) {
+-            assertThrows(SecurityException.class,
++            assertThrows(PermissionDeniedException.class,
+                     () -> campaign.update(actor, "Forbidden", template, analyst, List.of()));
+         }
+         assertEquals("Campaign", campaign.getName());
+@@ -67,9 +69,9 @@
+         var campaign = campaign();
+         for (User actor : List.of(manager, user(3L, UserRole.CYBERSECURITY_ANALYST, organization),
+                 user(2L, UserRole.CYBERSECURITY_ANALYST, new Organization(2L)))) {
+-            assertThrows(SecurityException.class, () -> campaign.start(actor));
+-            assertThrows(SecurityException.class, () -> campaign.pause(actor));
+-            assertThrows(SecurityException.class, () -> campaign.complete(actor));
++            assertThrows(PermissionDeniedException.class, () -> campaign.start(actor));
++            assertThrows(PermissionDeniedException.class, () -> campaign.pause(actor));
++            assertThrows(PermissionDeniedException.class, () -> campaign.complete(actor));
+         }
+         campaign.start(user(2L, UserRole.CYBERSECURITY_ANALYST, organization));
+         assertEquals(CampaignStatus.ACTIVE, campaign.getStatus());
+@@ -79,21 +81,21 @@
+     void lifecycleSupportsResumeAndCompletionFromActiveOrPaused() {
+         for (boolean pauseBeforeCompletion : List.of(false, true)) {
+             var campaign = campaign();
+-            assertThrows(IllegalStateException.class, () -> campaign.pause(analyst));
+-            assertThrows(IllegalStateException.class, () -> campaign.complete(analyst));
++            assertThrows(ConflictException.class, () -> campaign.pause(analyst));
++            assertThrows(ConflictException.class, () -> campaign.complete(analyst));
+             campaign.start(analyst);
+-            assertThrows(IllegalStateException.class, () -> campaign.start(analyst));
++            assertThrows(ConflictException.class, () -> campaign.start(analyst));
+             campaign.pause(analyst);
+-            assertThrows(IllegalStateException.class, () -> campaign.pause(analyst));
++            assertThrows(ConflictException.class, () -> campaign.pause(analyst));
+             campaign.start(analyst);
+             if (pauseBeforeCompletion) campaign.pause(analyst);
+             campaign.complete(analyst);
+             assertEquals(CampaignStatus.COMPLETED, campaign.getStatus());
+             assertNotNull(campaign.getCompletedAt());
+-            assertThrows(IllegalStateException.class, () -> campaign.start(analyst));
+-            assertThrows(IllegalStateException.class, () -> campaign.pause(analyst));
+-            assertThrows(IllegalStateException.class, () -> campaign.complete(analyst));
+-            assertThrows(IllegalStateException.class,
++            assertThrows(ConflictException.class, () -> campaign.start(analyst));
++            assertThrows(ConflictException.class, () -> campaign.pause(analyst));
++            assertThrows(ConflictException.class, () -> campaign.complete(analyst));
++            assertThrows(ConflictException.class,
+                     () -> campaign.update(manager, "Changed", template, analyst, List.of()));
+         }
+     }
+@@ -103,7 +105,7 @@
+         var campaign = campaign();
+         campaign.start(analyst);
+         for (int i = 0; i < 2; i++) {
+-            assertThrows(IllegalStateException.class,
++            assertThrows(ConflictException.class,
+                     () -> campaign.update(manager, "Changed", template, analyst, List.of()));
+             if (i == 0) campaign.pause(analyst);
+         }
+@@ -113,7 +115,7 @@
+     void invalidAssignmentDoesNotPartiallyUpdateDraft() {
+         var campaign = campaign();
+         var foreignAnalyst = user(4L, UserRole.CYBERSECURITY_ANALYST, new Organization(2L));
+-        assertThrows(SecurityException.class,
++        assertThrows(PermissionDeniedException.class,
+                 () -> campaign.update(manager, "Changed", template, foreignAnalyst, List.of()));
+         assertEquals("Campaign", campaign.getName());
+         assertSame(analyst, campaign.getAnalyst());
+diff --git a/backend/src/test/java/com/dev/backend/campaign/CampaignValidatorTest.java b/backend/src/test/java/com/dev/backend/campaign/CampaignValidatorTest.java
+--- a/backend/src/test/java/com/dev/backend/campaign/CampaignValidatorTest.java	2026-11-19 17:23:56.290586900 +0200
++++ b/backend/src/test/java/com/dev/backend/campaign/CampaignValidatorTest.java	2026-11-19 17:23:55.757146200 +0200
+@@ -1,5 +1,7 @@
+ package com.dev.backend.campaign;
+ 
++import com.dev.backend.error.ConflictException;
++import com.dev.backend.error.PermissionDeniedException;
+ import com.dev.backend.organization.Organization;
+ import com.dev.backend.template.PhishingTemplate;
+ import com.dev.backend.user.User;
+@@ -34,11 +36,11 @@
+         var colleague = user(3L, UserRole.CYBERSECURITY_MANAGER, new Organization(1L));
+         CampaignValidator.requireCanDelete(campaign, colleague);
+         campaign.start(analyst);
+-        assertThrows(IllegalStateException.class, () -> CampaignValidator.requireCanDelete(campaign, colleague));
++        assertThrows(ConflictException.class, () -> CampaignValidator.requireCanDelete(campaign, colleague));
+         campaign.pause(analyst);
+-        assertThrows(IllegalStateException.class, () -> CampaignValidator.requireCanDelete(campaign, colleague));
++        assertThrows(ConflictException.class, () -> CampaignValidator.requireCanDelete(campaign, colleague));
+         campaign.complete(analyst);
+-        assertThrows(IllegalStateException.class, () -> CampaignValidator.requireCanDelete(campaign, colleague));
++        assertThrows(ConflictException.class, () -> CampaignValidator.requireCanDelete(campaign, colleague));
+     }
+ 
+     @Test
+@@ -48,11 +50,11 @@
+         for (User actor : List.of(user(7L, UserRole.CYBERSECURITY_ANALYST, organization), foreignManager,
+                 user(4L, UserRole.EMPLOYEE, organization),
+                 user(5L, UserRole.CYBERSECURITY_ENGINEER, organization))) {
+-            assertThrows(SecurityException.class, () -> CampaignValidator.requireCanRead(campaign, actor));
+-            assertThrows(SecurityException.class, () -> CampaignValidator.requireCanDelete(campaign, actor));
++            assertThrows(PermissionDeniedException.class, () -> CampaignValidator.requireCanRead(campaign, actor));
++            assertThrows(PermissionDeniedException.class, () -> CampaignValidator.requireCanDelete(campaign, actor));
+         }
+-        assertThrows(SecurityException.class, () -> CampaignValidator.requireCanRead(campaign, null));
+-        assertThrows(SecurityException.class, () -> CampaignValidator.requireCanDelete(campaign, null));
++        assertThrows(PermissionDeniedException.class, () -> CampaignValidator.requireCanRead(campaign, null));
++        assertThrows(PermissionDeniedException.class, () -> CampaignValidator.requireCanDelete(campaign, null));
+     }
+ 
+     private Campaign campaign() {

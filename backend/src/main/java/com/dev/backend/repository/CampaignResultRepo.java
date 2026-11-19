@@ -1,0 +1,31 @@
+package com.dev.backend.repository;
+
+import com.dev.backend.campaign.CampaignResult;
+import com.dev.backend.campaign.CampaignStatus;
+import com.dev.backend.campaign.DeliveryStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+public interface CampaignResultRepo extends JpaRepository<CampaignResult, Long> {
+    List<CampaignResult> findAllByCampaign_Id(Long campaignId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"campaign", "campaign.organization"})
+    Optional<CampaignResult> findFirstByDeliveryStatusAndCampaign_StatusOrderById(
+            DeliveryStatus deliveryStatus, CampaignStatus campaignStatus);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<CampaignResult> findAllByDeliveryStatusAndDeliveryStartedAtBefore(DeliveryStatus status, Instant cutoff);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from CampaignResult r where r.id = :id")
+    Optional<CampaignResult> findForDeliveryById(@Param("id") Long id);
+}

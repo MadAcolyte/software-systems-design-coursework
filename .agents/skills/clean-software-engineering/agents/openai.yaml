@@ -1,0 +1,14 @@
+interface:
+  display_name: Clean Software Engineering
+  short_description: Clarify requirements and write readable, focused code
+  default_prompt: Use $clean-software-engineering to clarify my requirements and implement
+    the simplest readable, tested solution.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

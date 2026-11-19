@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane
+    xmlns:fx="http://javafx.com/fxml/1"
+    xmlns="http://javafx.com/javafx/21"
+    prefHeight="800.0"
+    prefWidth="1280.0"
+    fx:controller="com.dev.desktop.MainFormController">
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <padding>
+                <Insets bottom="14" left="14" right="14" top="14"/>
+            </padding>
+            <Label
+                fx:id="identity"
+                minWidth="0"
+                maxWidth="Infinity"
+                text="Welcome"
+                HBox.hgrow="ALWAYS"
+                wrapText="true"/>
+        </HBox>
+    </top>
+    <center>
+        <BorderPane minWidth="0" minHeight="0">
+            <top>
+                <HBox alignment="CENTER_LEFT" style="-fx-background-color: #f8fafc; -fx-padding: 8 12;">
+                    <ToggleButton fx:id="menuToggle" mnemonicParsing="false" selected="true" text="Menu"/>
+                </HBox>
+            </top>
+            <left>
+                <VBox
+                    fx:id="navigation"
+                    managed="${menuToggle.selected}"
+                    visible="${menuToggle.selected}"
+                    prefWidth="210.0"
+                    minWidth="210.0"
+                    spacing="8.0"
+                    style="-fx-background-color: #edf2f7;">
+                    <padding>
+                        <Insets bottom="16" left="12" right="12" top="16"/>
+                    </padding>
+                </VBox>
+            </left>
+            <center>
+                <ScrollPane
+                    fitToHeight="true"
+                    fitToWidth="true"
+                    minHeight="0"
+                    minWidth="0"
+                    style="-fx-background-insets: 0; -fx-padding: 0;">
+                    <StackPane fx:id="contentPane" alignment="TOP_LEFT" minWidth="900" minHeight="520">
+                        <Label text="Welcome to Phishing Simulation." style="-fx-padding: 24; -fx-font-size: 20;"/>
+                    </StackPane>
+                </ScrollPane>
+            </center>
+        </BorderPane>
+    </center>
+</BorderPane>
