@@ -33,7 +33,7 @@ public class CampaignService {
 
     /** Managers see their organization's campaigns; analysts see only their assigned campaigns. */
     @Transactional(readOnly = true)
-    public Iterable<Campaign> getAllCampaigns(User actor) {
+    public List<Campaign> getAllCampaigns(User actor) {
         List<Campaign> campaigns;
         if (actor != null && actor.getRole() == UserRole.CYBERSECURITY_ANALYST) {
             if (actor.getId() == null) {

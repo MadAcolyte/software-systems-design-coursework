@@ -7,8 +7,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.stream.StreamSupport;
-
 /** Managers configure draft campaigns; the assigned analyst runs them and sends their emails. */
 @RestController
 @RequestMapping("/campaigns")
@@ -28,8 +26,7 @@ public class CampaignController {
     @PreAuthorize(MANAGER_OR_ANALYST)
     @GetMapping
     public List<CampaignResponse> getAllCampaigns(@AuthenticationPrincipal User actor) {
-        return StreamSupport.stream(campaignService.getAllCampaigns(actor).spliterator(), false)
-                .map(CampaignResponse::from).toList();
+        return campaignService.getAllCampaigns(actor).stream().map(CampaignResponse::from).toList();
     }
 
     @PreAuthorize(MANAGER_OR_ANALYST)
