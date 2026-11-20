@@ -25,7 +25,7 @@ No route, JSON shape or database column changed.
 
 Each of these changes the API, the stored data or a product rule.
 
-1. **Return response records instead of JPA entities.** Campaign responses currently include each target's `lastLoginAt` and organization, and templates include the full `createdBy` user. `/users/directory` already uses a small record. Changing this alters the JSON the desktop reads, so update both sides together.
+1. ~~Return response records instead of JPA entities~~ — done on branch `fix/response-records`: `CampaignResponse`, `TemplateResponse`, `UserResponse` and the small `UserSummary` / `TemplateSummary`. Campaign responses no longer carry `organization`, target `lastLoginAt`, or the template body; templates return `createdById` instead of a nested user.
 2. **User and template creation.** Clients choose the IDs (`existsById` then persist, which races), and `POST /users` accepts a `passwordHash`. Decide on server-generated IDs, accepting a plain password hashed by `PasswordHasher`, and whether `UserService` / `TemplateService` should own this, as `CampaignService` does for campaigns.
 3. **`CampaignOutcome.FAILED`** means "the employee clicked", while `DeliveryStatus.FAILED` means "the email was not sent". Renaming the outcome value (for example to `CLICKED_LINK`) needs an `UPDATE` of existing `campaign_results` rows.
 4. **`GET /campaigns/{id}/summary`** returns the same campaign as `GET /campaigns/{id}` with stricter roles. Give it a real summary or remove it. `ManagerApiClient.summary` wraps it, but no desktop screen calls that method.

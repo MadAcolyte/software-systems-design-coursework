@@ -27,13 +27,18 @@ public class PhishingTemplateController {
 
     @GetMapping("/templates")
     @PreAuthorize("hasAnyAuthority('CYBERSECURITY_ENGINEER','CYBERSECURITY_MANAGER')")
-    public List<PhishingTemplate> getAllTemplates(@AuthenticationPrincipal User actor) {
-        return templates.findAllByCreatedBy_Organization_Id(actor.requireOrganizationId());
+    public List<TemplateResponse> getAllTemplates(@AuthenticationPrincipal User actor) {
+        return templates.findAllByCreatedBy_Organization_Id(actor.requireOrganizationId()).stream()
+                .map(TemplateResponse::from).toList();
     }
 
     @GetMapping("/templates/{id}")
     @PreAuthorize("hasAnyAuthority('CYBERSECURITY_ENGINEER','CYBERSECURITY_MANAGER')")
-    public PhishingTemplate getTemplateById(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+    public TemplateResponse getTemplateById(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        return TemplateResponse.from(findTemplate(id, actor));
+    }
+
+    private PhishingTemplate findTemplate(Long id, User actor) {
         return templates.findByIdAndCreatedBy_Organization_Id(id, actor.requireOrganizationId())
                 .orElseThrow(() -> new NotFoundException("Template not found"));
     }
@@ -43,7 +48,7 @@ public class PhishingTemplateController {
 
     @PostMapping("/templates")
     @Transactional
-    public PhishingTemplate createTemplate(@RequestBody TemplateRequest request, @AuthenticationPrincipal User actor) {
+    public TemplateResponse createTemplate(@RequestBody TemplateRequest request, @AuthenticationPrincipal User actor) {
         actor.requireOrganizationId();
         if (request.id() == null) {
             throw new InvalidInputException("Template ID is required");
@@ -55,14 +60,14 @@ public class PhishingTemplateController {
         PhishingTemplate template = new PhishingTemplate(request.id(), request.name(), request.description(),
                 request.subject(), request.bodyHtml(), request.landingPageUrl(), request.difficulty(), now, now, actor);
         entities.persist(template);
-        return template;
+        return TemplateResponse.from(template);
     }
 
     @PutMapping("/templates/{id}")
     @Transactional
-    public PhishingTemplate updateTemplate(@PathVariable("id") Long id, @RequestBody TemplateRequest edit,
+    public TemplateResponse updateTemplate(@PathVariable("id") Long id, @RequestBody TemplateRequest edit,
                                            @AuthenticationPrincipal User actor) {
-        PhishingTemplate template = getTemplateById(id, actor);
+        PhishingTemplate template = findTemplate(id, actor);
         template.setName(edit.name());
         template.setDescription(edit.description());
         template.setSubject(edit.subject());
@@ -70,14 +75,14 @@ public class PhishingTemplateController {
         template.setLandingPageUrl(edit.landingPageUrl());
         template.setDifficulty(edit.difficulty());
         template.setUpdatedAt(Instant.now());
-        return template;
+        return TemplateResponse.from(template);
     }
 
     @DeleteMapping("/templates/{id}")
     @Transactional
-    public PhishingTemplate deleteTemplate(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
-        PhishingTemplate template = getTemplateById(id, actor);
+    public TemplateResponse deleteTemplate(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        PhishingTemplate template = findTemplate(id, actor);
         templates.delete(template);
-        return template;
+        return TemplateResponse.from(template);
     }
 }
