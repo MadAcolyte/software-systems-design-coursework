@@ -8,16 +8,11 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
-<?import javafx.scene.control.TextArea?>
-<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.TilePane?>
 <?import javafx.scene.layout.VBox?>
@@ -50,7 +45,6 @@
                         text="Review campaign outcomes and employee activity."
                         wrapText="true"
                         style="-fx-text-fill: #64748b;"/>
-                    <Label fx:id="organizationLabel" style="-fx-text-fill: #64748b;"/>
                 </VBox>
                 <Button fx:id="refreshButton" text="Refresh" onAction="#refresh"/>
             </HBox>
@@ -200,7 +194,7 @@
                                 <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
                             </columnResizePolicy>
                             <placeholder>
-                                <Label text="Participant outcomes are unavailable from the manager API."/>
+                                <Label text="Select a campaign to see its participants."/>
                             </placeholder>
                             <columns>
                                 <TableColumn fx:id="employeeColumn" text="EMPLOYEE" minWidth="110" prefWidth="140"/>
@@ -213,11 +207,6 @@
                                     prefWidth="230"/>
                             </columns>
                         </TableView>
-                        <FlowPane hgap="10" vgap="8">
-                            <Label fx:id="pageLabel"/>
-                            <Button fx:id="nextButton" text="Next participants" disable="true"/>
-                        </FlowPane>
-                        <Label fx:id="participantLabel" wrapText="true"/>
                     </VBox>
                 </VBox>
             </ScrollPane>

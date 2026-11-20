@@ -159,6 +159,28 @@ class CampaignEndpointsTest {
     }
 
     @Test
+    void managerReadsStatisticsAndOthersCannot() throws Exception {
+        Campaign campaign = new Campaign("Statistics", entities.find(PhishingTemplate.class, 1L),
+                manager, analyst, List.of(analyst));
+        entities.persist(campaign);
+        entities.flush();
+        String url = "/campaigns/" + campaign.getId() + "/summary";
+
+        mvc.perform(get(url).header("Authorization", managerBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targeted").value(1))
+                .andExpect(jsonPath("$.outcomes.UNDETERMINED").value(1))
+                .andExpect(jsonPath("$.outcomes.FAILED").value(0))
+                .andExpect(jsonPath("$.deliveries.SENT").value(0))
+                .andExpect(jsonPath("$.participants[0].email").value(analyst.getEmail()))
+                .andExpect(jsonPath("$.participants[0].state").value("PENDING"))
+                .andExpect(jsonPath("$.participants[0].passwordHash").doesNotExist());
+        mvc.perform(get(url).header("Authorization", analystBearer)).andExpect(status().isForbidden());
+        mvc.perform(get("/campaigns/999999/summary").header("Authorization", managerBearer))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void legacyDraftWithForeignTargetCanBeRepairedWithoutDisclosingTheTarget() throws Exception {
         Organization foreign = new Organization(99L);
         entities.persist(foreign);

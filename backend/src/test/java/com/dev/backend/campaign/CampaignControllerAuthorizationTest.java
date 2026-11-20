@@ -70,7 +70,8 @@ class CampaignControllerAuthorizationTest {
     @Configuration
     @EnableWebMvc
     @EnableWebSecurity
-    @Import({SecurityConfig.class, CampaignService.class, CampaignDeliveryService.class, ApiExceptionHandler.class})
+    @Import({SecurityConfig.class, CampaignService.class, CampaignDeliveryService.class,
+            CampaignSummaryService.class, ApiExceptionHandler.class})
     static class TestConfig {
         @Bean
         CampaignRepo repository() {
@@ -104,8 +105,9 @@ class CampaignControllerAuthorizationTest {
         }
 
         @Bean
-        CampaignController controller(CampaignService campaigns, CampaignDeliveryService deliveries) {
-            return new CampaignController(campaigns, deliveries);
+        CampaignController controller(CampaignService campaigns, CampaignDeliveryService deliveries,
+                                      CampaignSummaryService summaries) {
+            return new CampaignController(campaigns, deliveries, summaries);
         }
     }
 

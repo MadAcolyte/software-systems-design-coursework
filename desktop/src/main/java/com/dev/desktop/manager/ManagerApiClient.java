@@ -53,9 +53,9 @@ public class ManagerApiClient {
         return List.copyOf(campaigns);
     }
 
-    public Campaign summary(LoginSession session, long id) throws IOException, InterruptedException {
+    public CampaignSummary summary(LoginSession session, long id) throws IOException, InterruptedException {
         String path = CAMPAIGNS_PATH + "/" + id + CAMPAIGN_SUMMARY_SUFFIX;
-        return decoder.readCampaign(request(session, path, HttpMethod.GET, null));
+        return decoder.readSummary(request(session, path, HttpMethod.GET, null));
     }
 
     public List<TemplateOption> templates(LoginSession session) throws IOException, InterruptedException {

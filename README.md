@@ -62,10 +62,10 @@ The backend listens on port 8080 by default. Normal startup also requires the Gm
 
 ## Application
 
-The desktop opens a login form, authenticates through the backend, then loads the signed-in user's profile. Managers can open Assignments and Results. Assignments supports filtering and editing drafts. Completed campaigns remain available as evidence. Results displays the selected campaign and its participants alongside the visible statistics prototypes.
+The desktop opens a login form, authenticates through the backend, then loads the signed-in user's profile. Managers can open Assignments and Results. Assignments supports filtering and editing drafts. Completed campaigns remain available as evidence. Results shows the selected campaign with its outcome and delivery statistics and one row per employee, loaded from `GET /campaigns/{id}/summary` (managers only).
 
 The Spring Boot backend groups authentication, users, templates, campaigns and Gmail integration under `com.dev.backend`. Engineers administer users and templates within their organization. The manager directory at `GET /users/directory` returns the fields the editor needs. `GET /auth/me` returns the signed-in user's own profile.
 
-Active desktop layouts live in `desktop/src/main/resources/mvp`. The older `shell.fxml` and `assignedSimulations-view.fxml` files are prototypes outside the current navigation.
+Active desktop layouts live in `desktop/src/main/resources/mvp`.
 
 A legacy campaign containing references to another organization causes the affected list or detail request to return HTTP 409. A manager who knows the draft ID can repair it by submitting its complete, organization-local configuration to PUT /campaigns/{id}. Existing targets remain stored until that explicit update. Completed records stay read-only.

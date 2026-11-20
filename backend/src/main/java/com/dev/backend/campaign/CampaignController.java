@@ -18,10 +18,13 @@ public class CampaignController {
 
     private final CampaignService campaignService;
     private final CampaignDeliveryService campaignDeliveryService;
+    private final CampaignSummaryService campaignSummaryService;
 
-    public CampaignController(CampaignService campaignService, CampaignDeliveryService campaignDeliveryService) {
+    public CampaignController(CampaignService campaignService, CampaignDeliveryService campaignDeliveryService,
+                              CampaignSummaryService campaignSummaryService) {
         this.campaignService = campaignService;
         this.campaignDeliveryService = campaignDeliveryService;
+        this.campaignSummaryService = campaignSummaryService;
     }
 
     @PreAuthorize(MANAGER_OR_ANALYST)
@@ -38,8 +41,8 @@ public class CampaignController {
 
     @PreAuthorize(MANAGER)
     @GetMapping("/{id}/summary")
-    public Campaign getCampaignSummary(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
-        return campaignService.getCampaignById(id, actor);
+    public CampaignSummary getCampaignSummary(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        return campaignSummaryService.getSummary(id, actor);
     }
 
     @PreAuthorize(MANAGER)

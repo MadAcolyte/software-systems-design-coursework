@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 import static com.dev.desktop.manager.ManagerFixtures.CAMPAIGN;
+import static com.dev.desktop.manager.ManagerFixtures.SUMMARY;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ManagerApiClientTest {
@@ -49,7 +50,7 @@ class ManagerApiClientTest {
     }
 
     @Test
-    void loadsCampaignsAndSummaryWithBearerCredentials() throws Exception {
+    void loadsCampaignsWithBearerCredentials() throws Exception {
         response = "[" + CAMPAIGN + "]";
         Campaign campaign = api.campaigns(session).getFirst();
         assertEquals("Bearer " + session.accessToken(), authorization);
@@ -58,15 +59,48 @@ class ManagerApiClientTest {
         assertTrue(campaign.editable());
         assertTrue(campaign.deletable());
         assertEquals(1, campaign.targets().size());
-        response = CAMPAIGN;
-        assertEquals(campaign, api.summary(session, 7));
+    }
+
+    @Test
+    void loadsSummaryCountsAndParticipantsFromTheSummaryEndpoint() throws Exception {
+        response = SUMMARY;
+
+        CampaignSummary summary = api.summary(session, 7);
+
+        assertEquals("GET", method);
         assertEquals("/campaigns/7/summary", path);
+        assertEquals("Bearer " + session.accessToken(), authorization);
+        assertEquals(2, summary.targeted());
+        assertEquals(1, summary.count(CampaignSummary.Outcome.FAILED));
+        assertEquals(0, summary.count(CampaignSummary.Outcome.SUCCESSFUL_DETECTION));
+        assertEquals(1, summary.count(CampaignSummary.DeliveryStatus.SENT));
+        assertEquals(2, summary.participants().size());
+        assertEquals("Jan Test <jan@example.com>", summary.participants().getFirst().employee());
+        assertEquals(Instant.parse("2026-11-18T10:00:00Z"), summary.participants().getFirst().sentAt());
+        assertNull(summary.participants().get(1).sentAt());
+    }
+
+    @Test
+    void rejectsSummaryWithMissingCountsOrUnknownValues() {
+        for (String invalid : new String[]{"{}", "[]",
+                SUMMARY.replace("\"FAILED\":1,", ""),
+                SUMMARY.replace("\"targeted\":2", "\"targeted\":-1"),
+                SUMMARY.replace("\"state\":\"COMPLETED\"", "\"state\":\"LOST\""),
+                SUMMARY.replace("2026-11-18T10:00:00Z", "invalid")}) {
+            response = invalid;
+            assertThrows(ApiException.class, () -> api.summary(session, 7));
+        }
+    }
+
+    private Campaign loadCampaign(String campaignJson) throws Exception {
+        response = "[" + campaignJson + "]";
+        return api.campaigns(session).getFirst();
     }
 
     @Test
     void sendsOnlyConfigurationWhenCreatingAndUpdating() throws Exception {
+        Campaign campaign = loadCampaign(CAMPAIGN);
         response = CAMPAIGN;
-        Campaign campaign = api.summary(session, 7);
         api.save(session, null, "Quote \" and newline\n", campaign.template(), campaign.analyst(), campaign.targets());
         assertEquals("POST", method);
         assertEquals("/campaigns", path);
@@ -148,8 +182,7 @@ class ManagerApiClientTest {
         var json = (com.fasterxml.jackson.databind.node.ObjectNode) new ObjectMapper().readTree(CAMPAIGN);
         json.remove("createdAt");
         json.remove("completedAt");
-        response = json.toString();
-        Campaign campaign = api.summary(session, 7);
+        Campaign campaign = loadCampaign(json.toString());
         assertNull(campaign.createdAt());
         assertNull(campaign.completedAt());
     }
@@ -157,8 +190,7 @@ class ManagerApiClientTest {
     @Test
     void respectsLifecycleRulesForEditingAndDeleting() throws Exception {
         for (Status state : Status.values()) {
-            response = CAMPAIGN.replace("DRAFT", state.name());
-            Campaign campaign = api.summary(session, 7);
+            Campaign campaign = loadCampaign(CAMPAIGN.replace("DRAFT", state.name()));
             assertEquals(state == Status.DRAFT, campaign.editable());
             assertEquals(state == Status.DRAFT, campaign.deletable());
         }
@@ -182,8 +214,7 @@ class ManagerApiClientTest {
 
     @Test
     void campaignKeepsAnImmutableSnapshotOfTargets() throws Exception {
-        response = CAMPAIGN;
-        Campaign parsed = api.summary(session, 7);
+        Campaign parsed = loadCampaign(CAMPAIGN);
         List<Person> targets = new ArrayList<>(parsed.targets());
         Campaign copy = new Campaign(parsed.id(), parsed.name(), parsed.status(), parsed.template(),
                 parsed.analyst(), targets, parsed.createdAt(), parsed.completedAt());

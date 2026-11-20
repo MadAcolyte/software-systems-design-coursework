@@ -1,6 +1,7 @@
 package com.dev.desktop.manager;
 
 import com.dev.desktop.Constants;
+import com.dev.desktop.manager.CampaignSummary.*;
 import com.dev.desktop.manager.ManagerApiClient.*;
 import com.dev.desktop.user.UserRole;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -10,7 +11,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 final class ManagerResponseDecoder {
     private static final String JSON_TEMPLATE = "template";
@@ -19,6 +22,13 @@ final class ManagerResponseDecoder {
     private static final String JSON_STATUS = "status";
     private static final String JSON_CREATED_AT = "createdAt";
     private static final String JSON_COMPLETED_AT = "completedAt";
+    private static final String JSON_TARGETED = "targeted";
+    private static final String JSON_OUTCOMES = "outcomes";
+    private static final String JSON_DELIVERIES = "deliveries";
+    private static final String JSON_PARTICIPANTS = "participants";
+    private static final String JSON_STATE = "state";
+    private static final String JSON_OUTCOME = "outcome";
+    private static final String JSON_SENT_AT = "sentAt";
     private static final String INVALID_MANAGER_RESPONSE = "The server returned invalid manager data.";
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -49,6 +59,44 @@ final class ManagerResponseDecoder {
         } catch (IllegalArgumentException | DateTimeParseException exception) {
             throw invalidResponse();
         }
+    }
+
+    CampaignSummary readSummary(JsonNode node) throws ApiException {
+        try {
+            List<ParticipantResult> participants = new ArrayList<>();
+            for (JsonNode participant : requireArray(node.path(JSON_PARTICIPANTS))) {
+                participants.add(readParticipantResult(participant));
+            }
+            return new CampaignSummary(requiredCount(node, JSON_TARGETED),
+                    readCounts(node.path(JSON_OUTCOMES), Outcome.class),
+                    readCounts(node.path(JSON_DELIVERIES), DeliveryStatus.class), participants);
+        } catch (IllegalArgumentException | DateTimeParseException exception) {
+            throw invalidResponse();
+        }
+    }
+
+    private ParticipantResult readParticipantResult(JsonNode node) throws ApiException {
+        return new ParticipantResult(requiredId(node), node.path(Constants.JSON_NAME).asText(""),
+                node.path(Constants.JSON_SURNAME).asText(""), requiredText(node, Constants.JSON_EMAIL),
+                ParticipantState.valueOf(requiredText(node, JSON_STATE)),
+                Outcome.valueOf(requiredText(node, JSON_OUTCOME)), optionalInstant(node, JSON_SENT_AT));
+    }
+
+    /** The backend reports every value, zero included; a missing one means the response cannot be trusted. */
+    private <E extends Enum<E>> Map<E, Integer> readCounts(JsonNode node, Class<E> type) throws ApiException {
+        Map<E, Integer> counts = new EnumMap<>(type);
+        for (E value : type.getEnumConstants()) {
+            counts.put(value, requiredCount(node, value.name()));
+        }
+        return counts;
+    }
+
+    private int requiredCount(JsonNode node, String key) throws ApiException {
+        JsonNode value = node.path(key);
+        if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < 0) {
+            throw invalidResponse();
+        }
+        return value.intValue();
     }
 
     TemplateOption readTemplate(JsonNode node) throws ApiException {

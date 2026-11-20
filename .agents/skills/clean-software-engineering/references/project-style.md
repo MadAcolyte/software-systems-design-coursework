@@ -41,7 +41,7 @@ Examples: `Campaign.java`, `CampaignAccess.java`, `CampaignResult.java`, `User.j
 
 - JavaFX application and launcher, FXML controllers with `@FXML` fields/handlers, and views under `desktop/src/main/resources/mvp`.
 - Match nearby FXML layout and resource conventions when editing views. Verify resource paths, `fx:controller`, handler names, and JPMS `opens` against actual classes before claiming a screen works.
-- The desktop starts at the login form. Managers reach assignments and results from the main screen. The older shell and assigned-simulations views are prototypes.
+- The desktop starts at the login form. Managers reach assignments and results from the main screen.
 
 ## Verification and evidence limits
 

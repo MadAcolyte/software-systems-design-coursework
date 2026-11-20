@@ -14,6 +14,8 @@ import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.chart.BarChart;
+import javafx.scene.chart.PieChart;
 import javafx.scene.control.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -106,9 +108,7 @@ class ManagerViewTest {
                     response = "private conflict details";
                 }
             } else if (method.equals("GET") && path.matches("/campaigns/[0-9]+/summary")) {
-                long id = Long.parseLong(path.split("/")[2]);
-                response = campaigns.stream().filter(campaign -> campaign.get("id").asLong() == id)
-                        .findFirst().orElseThrow().toString();
+                response = ManagerFixtures.SUMMARY;
             } else {
                 status = 404;
                 response = "{}";
@@ -245,10 +245,21 @@ class ManagerViewTest {
             ComboBox<?> campaignFilter = (ComboBox<?>) node("campaignFilterComboBox");
             assertEquals(1, campaignFilter.getItems().size());
             campaignFilter.getSelectionModel().selectFirst();
-            assertEquals("1", ((Label) node("targetedValueLabel")).getText());
-            String summary = ((Label) node("summaryLabel")).getText();
-            assertTrue(summary.contains("Status: DRAFT"));
-            assertTrue(summary.contains("jan@example.com"));
+            assertEquals("-", ((Label) node("targetedValueLabel")).getText());
+            String details = ((Label) node("summaryLabel")).getText();
+            assertTrue(details.contains("Status: DRAFT"));
+            assertTrue(details.contains("Template: Invoice"));
+            return null;
+        });
+        await(() -> ((Label) node("targetedValueLabel")).getText().equals("2"));
+        fx(() -> {
+            assertEquals("0", ((Label) node("successfulValueLabel")).getText());
+            assertEquals("1", ((Label) node("failedValueLabel")).getText());
+            assertEquals("1", ((Label) node("noResponseValueLabel")).getText());
+            assertEquals(3, ((PieChart) node("outcomePieChart")).getData().size());
+            assertEquals(5, ((BarChart<?, ?>) node("activityBarChart")).getData().getFirst().getData().size());
+            TableView<?> participants = (TableView<?>) node("participantsTable");
+            assertEquals(2, participants.getItems().size());
             assertNull(node("analystDetailsScrollPane"));
 
             button("Simulation assignments").fire();
