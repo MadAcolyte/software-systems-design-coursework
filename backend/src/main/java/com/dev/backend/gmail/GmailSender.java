@@ -9,7 +9,6 @@ import com.google.api.client.googleapis.json.GoogleJsonError;
 import com.google.api.client.googleapis.json.GoogleJsonResponseException;
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.javanet.NetHttpTransport;
-import com.google.api.client.json.gson.GsonFactory;
 import com.google.api.services.gmail.Gmail;
 import com.google.api.services.gmail.model.Message;
 import jakarta.mail.MessagingException;
@@ -136,11 +135,7 @@ public class GmailSender {
     }
 
     private Gmail createClient(String accessToken) {
-        return new Gmail.Builder(transport, GsonFactory.getDefaultInstance(), request -> {
-            request.getHeaders().setAuthorization("Bearer " + accessToken);
-            GmailRequestSettings.apply(request);
-            request.setFollowRedirects(false);
-        }).setApplicationName("Phishing").build();
+        return GmailClients.create(transport, accessToken);
     }
 
     // ---- After Gmail is called: failures mean the outcome is unknown ----

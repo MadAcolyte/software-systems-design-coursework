@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,6 +28,12 @@ public class GmailController {
     public Map<String, String> startAuthorization(@AuthenticationPrincipal User actor, HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
         return Map.of("authorizationUrl", gmailOAuthService.startAuthorization(actor));
+    }
+
+    @PreAuthorize("hasAuthority('CYBERSECURITY_ENGINEER')")
+    @DeleteMapping("/gmail/connection")
+    public void disconnect(@AuthenticationPrincipal User actor) {
+        gmailOAuthService.disconnect(actor);
     }
 
     @GetMapping(value = "/gmail/oauth/callback", produces = MediaType.TEXT_PLAIN_VALUE)

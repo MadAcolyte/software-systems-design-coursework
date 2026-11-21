@@ -33,7 +33,7 @@ import static org.mockito.Mockito.*;
 
 class GmailOAuthServiceTest {
     private static final Instant NOW = Instant.parse("2026-11-17T12:00:00Z");
-    private static final String SCOPE = GmailOAuthService.SEND_SCOPE;
+    private static final String SCOPE = GmailOAuthService.SEND_SCOPE + " " + GmailOAuthService.READ_SCOPE;
     private final GmailConnectionRepo connections = mock(GmailConnectionRepo.class);
     private final UserRepo users = mock(UserRepo.class);
     private final Clock clock = mock(Clock.class);
@@ -54,7 +54,8 @@ class GmailOAuthServiceTest {
         properties.setTokenEncryptionKey("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=");
         cipher = new GmailTokenCipher(properties);
         GoogleAuthorizationCodeFlow flow = new GoogleAuthorizationCodeFlow.Builder(
-                transport, GsonFactory.getDefaultInstance(), "test-client", "test-secret", List.of(SCOPE))
+                transport, GsonFactory.getDefaultInstance(), "test-client", "test-secret",
+                List.of(GmailOAuthService.SEND_SCOPE, GmailOAuthService.READ_SCOPE))
                 .setAccessType("offline").build();
         service = new GmailOAuthService(properties, connections, users, cipher, flow, clock);
         when(clock.instant()).thenReturn(NOW);
@@ -106,6 +107,23 @@ class GmailOAuthServiceTest {
                 MessageDigest.getInstance("SHA-256").digest(
                         tokenForm.getFirst("code_verifier").toString().getBytes(StandardCharsets.US_ASCII)));
         assertEquals(authorization.getFirst("code_challenge"), challenge);
+    }
+
+    @Test
+    void engineerDisconnectDeletesExistingConnection() {
+        GmailConnection existing = new GmailConnection(engineer.getOrganization(), "encrypted", SCOPE);
+        when(connections.findByOrganization_Id(1L)).thenReturn(Optional.of(existing));
+
+        service.disconnect(engineer);
+
+        verify(connections).delete(existing);
+    }
+
+    @Test
+    void disconnectRejectsMissingConnectionAndNonEngineers() {
+        assertStatus(HttpStatus.CONFLICT, () -> service.disconnect(engineer));
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.disconnect(user(UserRole.EMPLOYEE, 1L)));
+        verify(connections, never()).delete(any());
     }
 
     @Test

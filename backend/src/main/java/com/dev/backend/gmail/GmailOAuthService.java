@@ -24,6 +24,7 @@ import java.util.List;
 @Service
 public class GmailOAuthService {
     static final String SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+    static final String READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
     private static final int MAX_SCOPE_LENGTH = 2048;
 
     private final GmailConnectionRepo connections;
@@ -73,6 +74,16 @@ public class GmailOAuthService {
         saveConnection(actor, attempt.organizationId(), tokens);
     }
 
+    /** Removes the organization's connection so an engineer can authorize again, e.g. to grant new scopes. */
+    @Transactional
+    public void disconnect(User actor) {
+        requireEngineer(actor);
+        GmailConnection connection = connections.findByOrganization_Id(actor.getOrganization().getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Organization has no Gmail connection"));
+        connections.delete(connection);
+    }
+
     private String buildAuthorizationUrl(String state, String verifier) {
         GoogleAuthorizationCodeRequestUrl url = flow.newAuthorizationUrl()
                 .setRedirectUri(redirectUri)
@@ -103,10 +114,10 @@ public class GmailOAuthService {
         }
     }
 
-    /** Exchanges the code and requires both sending permission and offline access. */
+    /** Exchanges the code and requires send and read permissions plus offline access. */
     private GoogleTokenResponse exchangeCode(String code, String verifier) {
         GoogleTokenResponse tokens = requestTokens(code, verifier);
-        requireSendScope(tokens.getScope());
+        requireRequiredScopes(tokens.getScope());
         requireRefreshToken(tokens.getRefreshToken());
         return tokens;
     }
@@ -124,12 +135,13 @@ public class GmailOAuthService {
         }
     }
 
-    private void requireSendScope(String scopes) {
-        boolean sendGranted = scopes != null
-                && scopes.length() <= MAX_SCOPE_LENGTH
-                && Arrays.asList(scopes.split(" ")).contains(SEND_SCOPE);
-        if (!sendGranted) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gmail sending permission was not granted");
+    private void requireRequiredScopes(String scopes) {
+        List<String> granted = scopes == null || scopes.length() > MAX_SCOPE_LENGTH
+                ? List.of()
+                : Arrays.asList(scopes.split(" "));
+        if (!granted.contains(SEND_SCOPE) || !granted.contains(READ_SCOPE)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Gmail send and read permissions were not both granted");
         }
     }
 
@@ -176,7 +188,7 @@ public class GmailOAuthService {
             throw new IllegalArgumentException("Gmail OAuth client ID, secret and redirect URI are required");
         }
         return new GoogleAuthorizationCodeFlow.Builder(new NetHttpTransport(), GsonFactory.getDefaultInstance(),
-                properties.getClientId(), properties.getClientSecret(), List.of(SEND_SCOPE))
+                properties.getClientId(), properties.getClientSecret(), List.of(SEND_SCOPE, READ_SCOPE))
                 .setAccessType("offline")
                 .setRequestInitializer(GmailRequestSettings::apply)
                 .build();

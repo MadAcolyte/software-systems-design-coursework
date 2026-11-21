@@ -1,0 +1,108 @@
+package com.dev.backend.persuasion;
+
+import com.dev.backend.ai.AiReplyGenerator;
+import com.dev.backend.campaign.CampaignResult;
+import com.dev.backend.campaign.CampaignStatus;
+import com.dev.backend.email.IncomingEmail;
+import com.dev.backend.email.OutgoingEmail;
+import com.dev.backend.email.SentMessage;
+import com.dev.backend.gmail.GmailSender;
+import com.dev.backend.gmail.GmailThreadReader;
+import com.dev.backend.repository.CampaignResultRepo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+/**
+ * Polls the mailbox threads of active campaigns for recipient replies and answers each new one with an
+ * AI persuasion message. It owns the sequence; the transactional recording belongs to
+ * {@link PersuasionReplyService} and the external calls (reading, generating, sending) run outside any
+ * transaction. A failure on one result or one message is logged and never stops the rest.
+ */
+@Component
+public class IncomingReplyWorker {
+    private static final Logger log = LoggerFactory.getLogger(IncomingReplyWorker.class);
+
+    private final CampaignResultRepo results;
+    private final GmailThreadReader threadReader;
+    private final PersuasionReplyService persuasion;
+    private final AiReplyGenerator aiReplyGenerator;
+    private final GmailSender gmailSender;
+
+    public IncomingReplyWorker(CampaignResultRepo results, GmailThreadReader threadReader,
+                               PersuasionReplyService persuasion, AiReplyGenerator aiReplyGenerator,
+                               GmailSender gmailSender) {
+        this.results = results;
+        this.threadReader = threadReader;
+        this.persuasion = persuasion;
+        this.aiReplyGenerator = aiReplyGenerator;
+        this.gmailSender = gmailSender;
+    }
+
+    @Scheduled(fixedDelayString = "${persuasion.poll-interval-ms:30000}")
+    public void pollForReplies() {
+        for (CampaignResult result : results.findAllByCampaign_StatusAndGmailThreadIdNotNull(CampaignStatus.ACTIVE)) {
+            try {
+                processThread(result);
+            } catch (RuntimeException exception) {
+                // Reader and provider messages are already sanitized; keep the poll running.
+                log.warn("Reply polling for result {} failed: {}", result.getId(), exception.getMessage());
+            }
+        }
+    }
+
+    private void processThread(CampaignResult result) {
+        long organizationId = result.getCampaign().getOrganization().getId();
+        List<IncomingEmail> messages = threadReader.readThread(organizationId, result.getGmailThreadId());
+        for (IncomingEmail message : messages) {
+            if (isReplyFromTarget(message, result)) {
+                answerSafely(result.getId(), message);
+            }
+        }
+    }
+
+    private void answerSafely(Long resultId, IncomingEmail inbound) {
+        try {
+            answer(resultId, inbound);
+        } catch (RuntimeException exception) {
+            log.warn("AI reply for result {} failed: {}", resultId, exception.getMessage());
+        }
+    }
+
+    private void answer(Long resultId, IncomingEmail inbound) {
+        PreparedReply prepared = persuasion.recordReplyAndPrepare(resultId, inbound).orElse(null);
+        if (prepared == null) {
+            return;
+        }
+        String replyText = aiReplyGenerator.composeReply(prepared.context());
+        SentMessage sent = gmailSender.send(prepared.organizationId(), replyEmail(prepared, replyText));
+        persuasion.recordAiReply(prepared.conversationId(), sent.messageId(), replyText);
+    }
+
+    private static boolean isReplyFromTarget(IncomingEmail message, CampaignResult result) {
+        return message.rfcMessageId() != null
+                && message.fromEmail() != null
+                && message.fromEmail().equalsIgnoreCase(result.getRecipientEmail());
+    }
+
+    private static OutgoingEmail replyEmail(PreparedReply prepared, String replyText) {
+        return new OutgoingEmail(prepared.sender(), prepared.recipient(),
+                replySubject(prepared.subject()), htmlBody(replyText),
+                prepared.threadId(), prepared.inReplyToMessageId());
+    }
+
+    private static String replySubject(String subject) {
+        if (subject == null || subject.isBlank()) {
+            return "Re:";
+        }
+        return subject.regionMatches(true, 0, "re:", 0, 3) ? subject : "Re: " + subject;
+    }
+
+    private static String htmlBody(String text) {
+        String escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        return "<p>" + escaped.replace("\n", "<br>") + "</p>";
+    }
+}

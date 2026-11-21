@@ -28,4 +28,8 @@ public interface CampaignResultRepo extends JpaRepository<CampaignResult, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from CampaignResult r where r.id = :id")
     Optional<CampaignResult> findForDeliveryById(@Param("id") Long id);
+
+    /** Sent results whose thread may hold a recipient reply to poll; campaign and organization eager. */
+    @EntityGraph(attributePaths = {"campaign", "campaign.organization"})
+    List<CampaignResult> findAllByCampaign_StatusAndGmailThreadIdNotNull(CampaignStatus status);
 }

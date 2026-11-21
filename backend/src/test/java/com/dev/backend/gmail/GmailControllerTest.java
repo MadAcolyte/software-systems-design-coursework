@@ -66,6 +66,26 @@ class GmailControllerTest {
     }
 
     @Test
+    void engineerCanDisconnectAndOtherRolesCannot() throws Exception {
+        User engineer = user(UserRole.CYBERSECURITY_ENGINEER);
+        when(auth.authenticate("valid")).thenReturn(engineer);
+        mvc.perform(delete("/gmail/connection").header("Authorization", "Bearer valid"))
+                .andExpect(status().isOk());
+        verify(oauth).disconnect(engineer);
+
+        when(auth.authenticate("employee")).thenReturn(user(UserRole.EMPLOYEE));
+        mvc.perform(delete("/gmail/connection").header("Authorization", "Bearer employee"))
+                .andExpect(status().isForbidden());
+        verifyNoMoreInteractions(oauth);
+    }
+
+    @Test
+    void disconnectRequiresBearerAuthentication() throws Exception {
+        mvc.perform(delete("/gmail/connection")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(oauth);
+    }
+
+    @Test
     void authorizationStartRequiresBearerAuthentication() throws Exception {
         mvc.perform(post("/gmail/connection/authorize")).andExpect(status().isUnauthorized());
         verifyNoInteractions(oauth);

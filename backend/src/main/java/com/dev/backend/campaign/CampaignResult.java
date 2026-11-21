@@ -33,6 +33,7 @@ public class CampaignResult {
     private CampaignOutcome outcome = CampaignOutcome.UNDETERMINED;
     private Instant sentAt;
     private Instant openedAt;
+    private Instant repliedAt;
     private Instant clickedAt;
     private Instant reportedAt;
     private Instant completedAt;
@@ -139,6 +140,16 @@ public class CampaignResult {
         }
         if (openedAt == null) {
             openedAt = time;
+        }
+    }
+
+    /** The participant replied instead of clicking; engagement, not yet a detection. Outcome is unchanged. */
+    public void recordReplied(Instant time) {
+        if (!canObserve(time)) {
+            return;
+        }
+        if (repliedAt == null) {
+            repliedAt = time;
         }
     }
 
