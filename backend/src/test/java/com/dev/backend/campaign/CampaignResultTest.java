@@ -67,7 +67,7 @@ class CampaignResultTest {
         assertThrows(ConflictException.class, () -> result.queueDelivery(SENDER));
         campaign.start(analyst);
         deliver();
-        result.confirmDelivery("gmail-message-id", sent.plusSeconds(1));
+        result.confirmDelivery("gmail-message-id", "thread-id", sent.plusSeconds(1));
         assertEquals(sent, result.getSentAt());
         assertThrows(IllegalStateException.class, () -> result.recordReported(sent.minusSeconds(1)));
         assertThrows(NullPointerException.class, () -> result.recordOpened(null));
@@ -89,7 +89,7 @@ class CampaignResultTest {
     private void deliver() {
         result.queueDelivery(SENDER);
         result.beginDelivery(sent);
-        result.confirmDelivery("gmail-message-id", sent);
+        result.confirmDelivery("gmail-message-id", "thread-id", sent);
     }
 
     private static User user(Long id, UserRole role, Organization organization) {

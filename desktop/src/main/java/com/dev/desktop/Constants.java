@@ -32,7 +32,8 @@ public final class Constants {
     public static final String SERVER_CONNECTION_FAILED = "Cannot connect to the server. Please try again.";
     public static final String MAIN_FORM_RESOURCE = "/mvp/main-form.fxml";
     public static final String MANAGER_FORM_RESOURCE = "/mvp/simulationAssignments-view.fxml";
-    public static final String MANAGER_RESULTS_RESOURCE = "/mvp/results-view.fxml";
+    public static final String ANALYST_FORM_RESOURCE = "/mvp/assigned-simulations-view.fxml";
+    public static final String RESULTS_RESOURCE = "/mvp/results-view.fxml";
     public static final String CAMPAIGN_EDITOR_RESOURCE = "/mvp/campaign-editor.fxml";
     public static final String CAMPAIGN_EDITOR_OPEN_FAILED = "Could not open the campaign form. Please try again.";
     public static final String MAIN_WINDOW_TITLE = "Phishing Simulation";

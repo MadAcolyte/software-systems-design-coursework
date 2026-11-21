@@ -136,6 +136,28 @@ public class ManagerApiClient {
         public boolean deletable() {
             return status == Status.DRAFT;
         }
+
+        // The lifecycle checks mirror backend Campaign rules, so the analyst never sends a request that must fail.
+        public boolean startable() {
+            return status == Status.DRAFT;
+        }
+
+        public boolean pausable() {
+            return status == Status.ACTIVE;
+        }
+
+        public boolean resumable() {
+            return status == Status.PAUSED;
+        }
+
+        public boolean completable() {
+            return status == Status.ACTIVE || status == Status.PAUSED;
+        }
+
+        /** Emails can be queued only while the campaign is active. */
+        public boolean acceptsEmails() {
+            return status == Status.ACTIVE;
+        }
     }
 
     /** Only these messages, never raw backend bodies, may be shown in the UI. */

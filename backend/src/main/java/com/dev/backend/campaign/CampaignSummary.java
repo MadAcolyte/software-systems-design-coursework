@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
@@ -21,28 +22,49 @@ public record CampaignSummary(Long campaignId, int targeted, Map<CampaignOutcome
     public record Participant(Long id, String name, String surname, String email, ParticipantState state,
                               CampaignOutcome outcome, DeliveryStatus delivery, Instant sentAt) {
 
+        /** @param result the target's result, or null when the target has no result record yet */
         static Participant of(User target, CampaignResult result) {
-            if (result == null) {
-                return new Participant(target.getId(), target.getName(), target.getSurname(), target.getEmail(),
-                        ParticipantState.PENDING, CampaignOutcome.UNDETERMINED, null, null);
-            }
+            return result == null ? withoutResult(target) : withResult(target, result);
+        }
+
+        private static Participant withoutResult(User target) {
+            return new Participant(target.getId(), target.getName(), target.getSurname(), target.getEmail(),
+                    ParticipantState.PENDING, CampaignOutcome.UNDETERMINED, null, null);
+        }
+
+        private static Participant withResult(User target, CampaignResult result) {
             return new Participant(target.getId(), target.getName(), target.getSurname(), target.getEmail(),
                     result.getState(), result.getOutcome(), result.getDeliveryStatus(), result.getSentAt());
         }
     }
 
     static CampaignSummary of(Campaign campaign, List<CampaignResult> results) {
+        List<Participant> participants = toParticipants(campaign, results);
+
+        return new CampaignSummary(
+                campaign.getId(),
+                participants.size(),
+                countOutcomes(participants),
+                countDeliveries(participants),
+                participants);
+    }
+
+    private static List<Participant> toParticipants(Campaign campaign, List<CampaignResult> results) {
         Map<Long, CampaignResult> resultsByTarget = new HashMap<>();
         for (CampaignResult result : results) {
             resultsByTarget.put(result.getTarget().getId(), result);
         }
-        List<Participant> participants = campaign.getTargets().stream()
+        return campaign.getTargets().stream()
                 .map(target -> Participant.of(target, resultsByTarget.get(target.getId())))
                 .toList();
-        return new CampaignSummary(campaign.getId(), participants.size(),
-                countEach(CampaignOutcome.class, participants.stream().map(Participant::outcome)),
-                countEach(DeliveryStatus.class, participants.stream().map(Participant::delivery)),
-                participants);
+    }
+
+    private static Map<CampaignOutcome, Integer> countOutcomes(List<Participant> participants) {
+        return countEach(CampaignOutcome.class, participants.stream().map(Participant::outcome));
+    }
+
+    private static Map<DeliveryStatus, Integer> countDeliveries(List<Participant> participants) {
+        return countEach(DeliveryStatus.class, participants.stream().map(Participant::delivery));
     }
 
     /** Counts every enum value, including those that never occur, so clients can chart a fixed set of bars. */
@@ -51,7 +73,8 @@ public record CampaignSummary(Long campaignId, int targeted, Map<CampaignOutcome
         for (E value : type.getEnumConstants()) {
             counts.put(value, 0);
         }
-        values.filter(value -> value != null).forEach(value -> counts.merge(value, 1, Integer::sum));
+        // A null value means "not applicable", e.g. a target with no queued delivery.
+        values.filter(Objects::nonNull).forEach(value -> counts.merge(value, 1, Integer::sum));
         return counts;
     }
 }

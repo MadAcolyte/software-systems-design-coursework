@@ -51,8 +51,7 @@ public class BearerAuthFilter extends OncePerRequestFilter {
             return;
         }
         response.setHeader("Cache-Control", "no-store");
-        // Keep downstream failures outside the authentication catch block.
-        // Authorities come from the verified database user, never from client-supplied role data.
+
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         List<SimpleGrantedAuthority> authorities = user.getRole() == null
                 ? List.of() : List.of(new SimpleGrantedAuthority(user.getRole().name()));
@@ -61,7 +60,6 @@ public class BearerAuthFilter extends OncePerRequestFilter {
         try {
             chain.doFilter(authenticatedRequest(request, user, token), response);
         } finally {
-            // Servlet threads are reused; identity must not survive this request, even on failure.
             SecurityContextHolder.clearContext();
         }
     }
@@ -77,7 +75,6 @@ public class BearerAuthFilter extends OncePerRequestFilter {
     }
 
     private HttpServletRequest authenticatedRequest(HttpServletRequest request, User user, String token) {
-        // Only publish identity after the token has been verified by AuthService.
         request.setAttribute(TOKEN_ATTRIBUTE, token);
         return new HttpServletRequestWrapper(request) {
             @Override

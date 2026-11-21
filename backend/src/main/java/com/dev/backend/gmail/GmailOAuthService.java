@@ -24,6 +24,7 @@ import java.util.List;
 @Service
 public class GmailOAuthService {
     static final String SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+    private static final int MAX_SCOPE_LENGTH = 2048;
 
     private final GmailConnectionRepo connections;
     private final UserRepo users;
@@ -52,36 +53,97 @@ public class GmailOAuthService {
     /** Starts an organization-scoped, single-use authorization attempt for an engineer. */
     public String startAuthorization(User actor) {
         requireEngineer(actor);
-        requireNotConnected(actor.getOrganization().getId());
+        Long organizationId = actor.getOrganization().getId();
+        requireNotConnected(organizationId);
+
         String verifier = Pkce.newVerifier();
-        String state = pending.start(actor.getId(), actor.getOrganization().getId(), verifier);
-        GoogleAuthorizationCodeRequestUrl url = flow.newAuthorizationUrl()
-                .setRedirectUri(redirectUri).setState(state).set("prompt", "consent");
-        url.setCodeChallenge(Pkce.challengeFor(verifier));
-        url.setCodeChallengeMethod(Pkce.CHALLENGE_METHOD);
-        return url.build();
+        String state = pending.start(actor.getId(), organizationId, verifier);
+        return buildAuthorizationUrl(state, verifier);
     }
 
     /** Consumes state before external effects; only encrypted refresh credentials are persisted. */
     @Transactional
     public void completeAuthorization(String code, String state, String error) {
         PendingAuthorizations.Attempt attempt = pending.consume(state);
+        User actor = findInitiatingEngineer(attempt);
+        requireAuthorizationCode(code, error);
+        requireNotConnected(attempt.organizationId());
+
+        GoogleTokenResponse tokens = exchangeCode(code, attempt.verifier());
+        saveConnection(actor, attempt.organizationId(), tokens);
+    }
+
+    private String buildAuthorizationUrl(String state, String verifier) {
+        GoogleAuthorizationCodeRequestUrl url = flow.newAuthorizationUrl()
+                .setRedirectUri(redirectUri)
+                .setState(state)
+                .set("prompt", "consent");
+        url.setCodeChallenge(Pkce.challengeFor(verifier));
+        url.setCodeChallengeMethod(Pkce.CHALLENGE_METHOD);
+        return url.build();
+    }
+
+    /** The user who started the attempt must still be an engineer of the same organization. */
+    private User findInitiatingEngineer(PendingAuthorizations.Attempt attempt) {
         User actor = users.findById(attempt.userId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Initiating user no longer exists"));
         requireEngineer(actor);
         if (!attempt.organizationId().equals(actor.getOrganization().getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Initiating user's organization changed");
         }
+        return actor;
+    }
+
+    private void requireAuthorizationCode(String code, String error) {
         if (error != null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Google authorization was declined or failed");
         }
-        if (code == null || code.isBlank()) {
+        if (isBlank(code)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Google authorization code is required");
         }
-        requireNotConnected(attempt.organizationId());
-        GoogleTokenResponse tokens = exchangeCode(code, attempt.verifier());
-        String encrypted = tokenCipher.encrypt(attempt.organizationId(), tokens.getRefreshToken());
-        GmailConnection connection = new GmailConnection(actor.getOrganization(), encrypted, tokens.getScope());
+    }
+
+    /** Exchanges the code and requires both sending permission and offline access. */
+    private GoogleTokenResponse exchangeCode(String code, String verifier) {
+        GoogleTokenResponse tokens = requestTokens(code, verifier);
+        requireSendScope(tokens.getScope());
+        requireRefreshToken(tokens.getRefreshToken());
+        return tokens;
+    }
+
+    private GoogleTokenResponse requestTokens(String code, String verifier) {
+        try {
+            return flow.newTokenRequest(code)
+                    .setRedirectUri(redirectUri)
+                    .set("code_verifier", verifier)
+                    .execute();
+        } catch (IOException exception) {
+            // Google's response or exception can contain credentials; never expose or chain it.
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Google token exchange failed; start authorization again");
+        }
+    }
+
+    private void requireSendScope(String scopes) {
+        boolean sendGranted = scopes != null
+                && scopes.length() <= MAX_SCOPE_LENGTH
+                && Arrays.asList(scopes.split(" ")).contains(SEND_SCOPE);
+        if (!sendGranted) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gmail sending permission was not granted");
+        }
+    }
+
+    private void requireRefreshToken(String refreshToken) {
+        if (isBlank(refreshToken)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Google did not provide offline access; start authorization again and grant consent");
+        }
+    }
+
+    private void saveConnection(User actor, Long organizationId, GoogleTokenResponse tokens) {
+        String encryptedRefreshToken = tokenCipher.encrypt(organizationId, tokens.getRefreshToken());
+        GmailConnection connection = new GmailConnection(actor.getOrganization(), encryptedRefreshToken,
+                tokens.getScope());
         try {
             // The database uniqueness constraint also protects simultaneous callbacks.
             connections.saveAndFlush(connection);
@@ -90,32 +152,14 @@ public class GmailOAuthService {
         }
     }
 
-    /** Exchanges the code and requires both sending permission and offline access. */
-    private GoogleTokenResponse exchangeCode(String code, String verifier) {
-        GoogleTokenResponse tokens;
-        try {
-            tokens = flow.newTokenRequest(code).setRedirectUri(redirectUri)
-                    .set("code_verifier", verifier).execute();
-        } catch (IOException exception) {
-            // Google's response or exception can contain credentials; never expose or chain it.
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                    "Google token exchange failed; start authorization again");
-        }
-        String scopes = tokens.getScope();
-        if (scopes == null || scopes.length() > 2048
-                || !Arrays.asList(scopes.split(" ")).contains(SEND_SCOPE)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gmail sending permission was not granted");
-        }
-        if (tokens.getRefreshToken() == null || tokens.getRefreshToken().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Google did not provide offline access; start authorization again and grant consent");
-        }
-        return tokens;
-    }
-
     private void requireEngineer(User actor) {
-        if (actor == null || actor.getId() == null || actor.getRole() != UserRole.CYBERSECURITY_ENGINEER
-                || actor.getOrganization() == null || actor.getOrganization().getId() == null) {
+        boolean isEngineer = actor != null
+                && actor.getId() != null
+                && actor.getRole() == UserRole.CYBERSECURITY_ENGINEER;
+        boolean hasOrganization = actor != null
+                && actor.getOrganization() != null
+                && actor.getOrganization().getId() != null;
+        if (!isEngineer || !hasOrganization) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "An organization engineer is required");
         }
     }
@@ -127,14 +171,18 @@ public class GmailOAuthService {
     }
 
     private static GoogleAuthorizationCodeFlow createFlow(GmailProperties properties) {
-        if (properties.getClientId() == null || properties.getClientId().isBlank()
-                || properties.getClientSecret() == null || properties.getClientSecret().isBlank()
-                || properties.getRedirectUri() == null || properties.getRedirectUri().isBlank()) {
+        if (isBlank(properties.getClientId()) || isBlank(properties.getClientSecret())
+                || isBlank(properties.getRedirectUri())) {
             throw new IllegalArgumentException("Gmail OAuth client ID, secret and redirect URI are required");
         }
         return new GoogleAuthorizationCodeFlow.Builder(new NetHttpTransport(), GsonFactory.getDefaultInstance(),
                 properties.getClientId(), properties.getClientSecret(), List.of(SEND_SCOPE))
                 .setAccessType("offline")
-                .setRequestInitializer(GmailRequestSettings::apply).build();
+                .setRequestInitializer(GmailRequestSettings::apply)
+                .build();
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }

@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Managers configure draft campaigns; the assigned analyst runs them and sends their emails. */
+/** Managers configure draft campaigns; the assigned analyst runs them, sends their emails and reads their results. */
 @RestController
 @RequestMapping("/campaigns")
 public class CampaignController {
@@ -39,7 +39,7 @@ public class CampaignController {
         return campaignService.getCampaignById(id, actor);
     }
 
-    @PreAuthorize(MANAGER)
+    @PreAuthorize(MANAGER_OR_ANALYST)
     @GetMapping("/{id}/summary")
     public CampaignSummary getCampaignSummary(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
         return campaignSummaryService.getSummary(id, actor);

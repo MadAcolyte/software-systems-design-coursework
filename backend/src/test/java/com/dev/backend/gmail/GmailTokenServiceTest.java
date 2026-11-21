@@ -109,7 +109,7 @@ class GmailTokenServiceTest {
                 () -> service.getAccessToken(1L));
 
         assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
-        assertEquals("Google access token refresh failed", error.getReason());
+        assertEquals("Google access token refresh failed (invalid_grant)", error.getReason());
         assertNull(error.getCause());
         verify(connections).findByOrganization_Id(1L);
         verifyNoMoreInteractions(connections);

@@ -20,9 +20,16 @@ public class MainFormNavigator {
         controller.setSession(session, profile);
 
         stage.setScene(new Scene(root));
-        stage.setTitle(Constants.MAIN_WINDOW_TITLE
-                + (profile.role() == UserRole.CYBERSECURITY_MANAGER ? " - Manager" : ""));
+        stage.setTitle(Constants.MAIN_WINDOW_TITLE + titleSuffix(profile.role()));
         stage.sizeToScene();
         stage.centerOnScreen();
+    }
+
+    private static String titleSuffix(UserRole role) {
+        return switch (role) {
+            case CYBERSECURITY_MANAGER -> " - Manager";
+            case CYBERSECURITY_ANALYST -> " - Analyst";
+            case CYBERSECURITY_ENGINEER, EMPLOYEE -> "";
+        };
     }
 }

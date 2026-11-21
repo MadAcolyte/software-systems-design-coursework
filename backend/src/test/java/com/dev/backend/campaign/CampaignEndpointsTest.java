@@ -159,11 +159,14 @@ class CampaignEndpointsTest {
     }
 
     @Test
-    void managerReadsStatisticsAndOthersCannot() throws Exception {
+    void managerAndAssignedAnalystReadStatisticsAndOthersCannot() throws Exception {
         Campaign campaign = new Campaign("Statistics", entities.find(PhishingTemplate.class, 1L),
                 manager, analyst, List.of(analyst));
         entities.persist(campaign);
+        User colleague = user(5L, UserRole.CYBERSECURITY_ANALYST, campaign.getOrganization());
+        entities.persist(colleague);
         entities.flush();
+        String colleagueBearer = "Bearer " + auth.login(colleague.getEmail(), "test".toCharArray()).accessToken();
         String url = "/campaigns/" + campaign.getId() + "/summary";
 
         mvc.perform(get(url).header("Authorization", managerBearer))
@@ -175,7 +178,10 @@ class CampaignEndpointsTest {
                 .andExpect(jsonPath("$.participants[0].email").value(analyst.getEmail()))
                 .andExpect(jsonPath("$.participants[0].state").value("PENDING"))
                 .andExpect(jsonPath("$.participants[0].passwordHash").doesNotExist());
-        mvc.perform(get(url).header("Authorization", analystBearer)).andExpect(status().isForbidden());
+        mvc.perform(get(url).header("Authorization", analystBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targeted").value(1));
+        mvc.perform(get(url).header("Authorization", colleagueBearer)).andExpect(status().isForbidden());
         mvc.perform(get("/campaigns/999999/summary").header("Authorization", managerBearer))
                 .andExpect(status().isNotFound());
     }

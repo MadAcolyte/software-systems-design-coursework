@@ -3,6 +3,7 @@ package com.dev.backend.campaign;
 import com.dev.backend.email.DeliveryOutcomeUnknownException;
 import com.dev.backend.email.MessageNotSentException;
 import com.dev.backend.email.OutgoingEmail;
+import com.dev.backend.email.SentMessage;
 import com.dev.backend.error.ConflictException;
 import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.gmail.GmailConnection;
@@ -86,7 +87,8 @@ class CampaignDeliveryIntegrationTest {
         when(gmail.send(anyLong(), any(OutgoingEmail.class))).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive(),
                     "Sending must not hold a database transaction");
-            return "gmail-" + call.<OutgoingEmail>getArgument(1).recipient();
+            String recipient = call.<OutgoingEmail>getArgument(1).recipient();
+            return new SentMessage("gmail-" + recipient, "thread-" + recipient);
         });
     }
 
@@ -141,7 +143,7 @@ class CampaignDeliveryIntegrationTest {
         queueDeliveries();
         CampaignResult job = deliveries.claimNext().orElseThrow();
         transaction.executeWithoutResult(status -> campaigns.findById(campaignId).orElseThrow().complete(analyst));
-        deliveries.confirm(job.getId(), "gmail-confirmed");
+        deliveries.confirm(job.getId(), "gmail-confirmed", "thread-confirmed");
         CampaignResult saved = results.findById(job.getId()).orElseThrow();
         assertEquals(DeliveryStatus.SENT, saved.getDeliveryStatus());
         assertNotNull(saved.getSentAt());
@@ -192,7 +194,7 @@ class CampaignDeliveryIntegrationTest {
         assertEquals(DeliveryStatus.UNKNOWN, results.findById(staleId).orElseThrow().getDeliveryStatus());
         assertTrue(deliveries.claimNext().isEmpty());
         // A late known confirmation still replaces the uncertain outcome.
-        deliveries.confirm(staleId, "late-confirmation");
+        deliveries.confirm(staleId, "late-confirmation", "thread-late");
         assertEquals(DeliveryStatus.SENT, results.findById(staleId).orElseThrow().getDeliveryStatus());
     }
 
@@ -249,7 +251,7 @@ class CampaignDeliveryIntegrationTest {
         CampaignDeliveryService deliveryService = mock(CampaignDeliveryService.class);
         when(deliveryService.claimNext()).thenReturn(java.util.Optional.of(job));
         RuntimeException databaseFailure = new IllegalStateException("Confirmation could not be saved");
-        doThrow(databaseFailure).when(deliveryService).confirm(eq(job.getId()), anyString());
+        doThrow(databaseFailure).when(deliveryService).confirm(eq(job.getId()), anyString(), anyString());
 
         CampaignDeliveryWorker worker = new CampaignDeliveryWorker(deliveryService, gmail);
         assertSame(databaseFailure, assertThrows(RuntimeException.class, worker::sendNext));

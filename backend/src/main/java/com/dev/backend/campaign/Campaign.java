@@ -72,12 +72,10 @@ public class Campaign {
         this.createdAt = Instant.now();
     }
 
-    // Hibernate replaces the collection on load; keep callers from mutating it directly.
     public List<User> getTargets() {
         return List.copyOf(targets);
     }
 
-    // Old rows can predate tenant checks. Withhold inconsistent records until a manager repairs the draft.
     void requireSingleOrganization() {
         boolean everyoneBelongs = belongsToOrganization(template.getCreatedBy())
                 && belongsToOrganization(createdBy)
@@ -117,7 +115,6 @@ public class Campaign {
         status = CampaignStatus.COMPLETED;
     }
 
-    /** Checks eligibility only; the application performs the actual deletion. */
     public void requireDeletableBy(User actor) {
         CampaignAccess.requireManager(organization, actor);
         requireStatus(CampaignStatus.DRAFT);

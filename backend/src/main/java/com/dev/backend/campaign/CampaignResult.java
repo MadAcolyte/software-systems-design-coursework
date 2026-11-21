@@ -42,6 +42,7 @@ public class CampaignResult {
     private DeliveryStatus deliveryStatus;
     private Instant deliveryStartedAt;
     private String gmailMessageId;
+    private String gmailThreadId;
     private String senderEmail;
     private String recipientEmail;
     private String emailSubject;
@@ -97,8 +98,11 @@ public class CampaignResult {
         deliveryStatus = DeliveryStatus.PROCESSING;
     }
 
-    /** Records an already-started send even if the campaign was paused or completed in the meantime. */
-    public void confirmDelivery(String messageId, Instant time) {
+    /**
+     * Records an already-started send even if the campaign was paused or completed in the meantime.
+     * The thread ID (may be null) lets a later recipient reply be matched back to this participant.
+     */
+    public void confirmDelivery(String messageId, String threadId, Instant time) {
         if (messageId == null || messageId.isBlank()) {
             throw new IllegalArgumentException("Gmail message ID is required");
         }
@@ -110,6 +114,7 @@ public class CampaignResult {
             throw new IllegalStateException("Delivery has not started");
         }
         gmailMessageId = messageId;
+        gmailThreadId = threadId;
         deliveryStatus = DeliveryStatus.SENT;
         if (sentAt == null) {
             sentAt = time;

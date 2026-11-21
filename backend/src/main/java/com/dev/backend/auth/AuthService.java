@@ -25,7 +25,6 @@ public class AuthService {
     private final UserRepo users;
     private final CredentialVerifier verifier = new CredentialVerifier(new PasswordHasher());
     private final SecureRandom random = new SecureRandom();
-    // Tokens are process-local: restarting the backend ends all sessions.
     private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
     private final Clock clock;
 
@@ -39,10 +38,6 @@ public class AuthService {
         this.clock = clock;
     }
 
-    /**
-     * Verifies existing credentials and starts a one-hour session.
-     * Clears the supplied password array on both success and failure.
-     */
     public Token login(String email, char[] password) {
         try {
             validateCredentials(email, password);
@@ -53,7 +48,6 @@ public class AuthService {
 
             Instant now = clock.instant();
             user.setLastLoginAt(now);
-            // Persist the login before issuing a usable token.
             users.save(user);
             return createSession(user.getId(), now);
         } finally {
@@ -80,7 +74,6 @@ public class AuthService {
         return new Token(accessToken, "Bearer", expiresAt);
     }
 
-    /** Resolves a non-null token to an existing user; expiry is exclusive. */
     public User authenticate(String token) {
         Session session = sessions.get(token);
         if (session == null) {

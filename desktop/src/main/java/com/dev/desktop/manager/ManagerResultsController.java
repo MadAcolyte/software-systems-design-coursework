@@ -21,6 +21,7 @@ import javafx.util.StringConverter;
 import java.util.Arrays;
 import java.util.function.Function;
 
+/** Results screen for managers and analysts; the backend decides which campaigns each of them may see. */
 public class ManagerResultsController {
     private static final String NO_VALUE = "-";
 

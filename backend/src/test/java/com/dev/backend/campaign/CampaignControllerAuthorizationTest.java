@@ -162,17 +162,42 @@ class CampaignControllerAuthorizationTest {
 
     @ParameterizedTest
     @EnumSource(value = UserRole.class, names = "CYBERSECURITY_MANAGER", mode = EnumSource.Mode.EXCLUDE)
-    void restrictsMutationsAndSummaryToManagers(UserRole role) throws Exception {
+    void restrictsMutationsToManagers(UserRole role) throws Exception {
         User actor = user(1L, role, new Organization(1L));
         when(auth.authenticate("valid")).thenReturn(actor);
         var requests = List.of(
-                get("/campaigns/1/summary"), post("/campaigns").content("{}"),
-                put("/campaigns/1").content("{}"), delete("/campaigns/1"));
+                post("/campaigns").content("{}"), put("/campaigns/1").content("{}"), delete("/campaigns/1"));
         for (var request : requests) {
             mvc.perform(request.contentType("application/json").header("Authorization", "Bearer valid"))
                     .andExpect(status().isForbidden());
         }
         verifyNoInteractions(repository);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"CYBERSECURITY_ENGINEER", "EMPLOYEE"})
+    void restrictsSummaryToManagersAndAnalysts(UserRole role) throws Exception {
+        when(auth.authenticate("valid")).thenReturn(user(1L, role, new Organization(1L)));
+
+        mvc.perform(get("/campaigns/1/summary").header("Authorization", "Bearer valid"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void allowsOnlyTheAssignedAnalystToReadSummary() throws Exception {
+        Campaign campaign = prepareCampaign();
+        when(auth.authenticate("valid")).thenReturn(campaign.getAnalyst());
+        mvc.perform(get("/campaigns/1/summary").header("Authorization", "Bearer valid"))
+                .andExpect(status().isOk());
+
+        for (User otherAnalyst : List.of(
+                user(4L, UserRole.CYBERSECURITY_ANALYST, campaign.getOrganization()),
+                user(5L, UserRole.CYBERSECURITY_ANALYST, new Organization(2L)))) {
+            when(auth.authenticate("valid")).thenReturn(otherAnalyst);
+            mvc.perform(get("/campaigns/1/summary").header("Authorization", "Bearer valid"))
+                    .andExpect(status().isForbidden());
+        }
     }
     private static final String CONFIGURATION =
             "{\"name\":\"Updated\",\"templateId\":1,\"analystId\":2,\"targetIds\":[2]}";

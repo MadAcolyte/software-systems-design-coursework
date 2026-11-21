@@ -3,6 +3,7 @@ package com.dev.backend.gmail;
 import com.dev.backend.repository.GmailConnectionRepo;
 import com.google.api.client.googleapis.auth.oauth2.GoogleRefreshTokenRequest;
 import com.google.api.client.googleapis.auth.oauth2.GoogleTokenResponse;
+import com.google.api.client.auth.oauth2.TokenResponseException;
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
@@ -56,8 +57,12 @@ public class GmailTokenService {
                         GmailRequestSettings.apply(request);
                         request.setFollowRedirects(false);
                     }).execute();
+        } catch (TokenResponseException exception) {
+            // Google errors can contain credentials; keep only the error code and never chain the exception.
+            String code = exception.getDetails() == null ? null : exception.getDetails().getError();
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Google access token refresh failed" + GoogleErrorCodes.suffix(code));
         } catch (IOException exception) {
-            // Google errors can contain credentials; do not expose or chain the original exception.
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Google access token refresh failed");
         }
         if (tokens == null || tokens.getAccessToken() == null || tokens.getAccessToken().isBlank()) {

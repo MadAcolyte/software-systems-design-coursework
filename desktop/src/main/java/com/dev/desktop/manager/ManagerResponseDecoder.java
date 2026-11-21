@@ -15,7 +15,8 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-final class ManagerResponseDecoder {
+/** Campaign JSON decoding shared by the manager and analyst API clients. */
+public final class ManagerResponseDecoder {
     private static final String JSON_TEMPLATE = "template";
     private static final String JSON_ANALYST = "analyst";
     private static final String JSON_TARGETS = "targets";
@@ -33,7 +34,7 @@ final class ManagerResponseDecoder {
 
     private final ObjectMapper mapper = new ObjectMapper();
 
-    JsonNode readJson(String body) throws ApiException {
+    public JsonNode readJson(String body) throws ApiException {
         try {
             JsonNode node = mapper.readTree(body);
             if (node == null || node.isNull()) {
@@ -45,7 +46,7 @@ final class ManagerResponseDecoder {
         }
     }
 
-    Campaign readCampaign(JsonNode node) throws ApiException {
+    public Campaign readCampaign(JsonNode node) throws ApiException {
         try {
             TemplateOption template = readTemplate(node.path(JSON_TEMPLATE));
             Person analyst = readPerson(node.path(JSON_ANALYST));
@@ -121,7 +122,7 @@ final class ManagerResponseDecoder {
         return value.isNull() || value.isMissingNode() ? null : Instant.parse(value.asText());
     }
 
-    JsonNode requireArray(JsonNode node) throws ApiException {
+    public JsonNode requireArray(JsonNode node) throws ApiException {
         if (!node.isArray()) {
             throw invalidResponse();
         }

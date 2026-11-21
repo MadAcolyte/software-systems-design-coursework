@@ -65,7 +65,7 @@ class CampaignSummaryTest {
         CampaignResult result = new CampaignResult(campaign, target);
         result.queueDelivery("sender@example.com");
         result.beginDelivery(sent);
-        result.confirmDelivery("gmail-message-id", sent);
+        result.confirmDelivery("gmail-message-id", "thread-id", sent);
         return result;
     }
 

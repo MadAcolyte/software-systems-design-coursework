@@ -7,11 +7,12 @@ import javafx.concurrent.Task;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
-final class ManagerRequest {
+/** Shared by the manager and analyst screens. */
+public final class ManagerRequest {
     private ManagerRequest() {}
 
     /** Runs I/O on a daemon thread and reports the outcome on the JavaFX application thread. */
-    static <T> void run(String name, Callable<T> operation, Consumer<T> success, Consumer<String> failure) {
+    public static <T> void run(String name, Callable<T> operation, Consumer<T> success, Consumer<String> failure) {
         Task<T> task = new Task<>() {
             @Override
             protected T call() throws Exception {

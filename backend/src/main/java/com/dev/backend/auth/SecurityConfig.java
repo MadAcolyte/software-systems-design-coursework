@@ -20,22 +20,37 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, BearerAuthFilter bearerAuthFilter)
             throws Exception {
-        return http
-                // This API accepts bearer headers, not browser cookies for authentication.
-                .csrf(AbstractHttpConfigurer::disable)
-                .formLogin(AbstractHttpConfigurer::disable)
-                .httpBasic(AbstractHttpConfigurer::disable)
-                .logout(AbstractHttpConfigurer::disable)
-                .requestCache(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(BearerAccess::isPublic).permitAll()
-                        .anyRequest().authenticated())
-                .exceptionHandling(errors -> errors
-                        .authenticationEntryPoint((request, response, exception) -> BearerAccess.writeUnauthorized(response))
-                        .accessDeniedHandler((request, response, exception) -> writeForbidden(response)))
-                .addFilterBefore(bearerAuthFilter, AnonymousAuthenticationFilter.class)
-                .build();
+        disableBrowserLoginMechanisms(http);
+        makeStateless(http);
+        requireAuthenticationExceptPublicEndpoints(http);
+        writeJsonErrorResponses(http);
+        http.addFilterBefore(bearerAuthFilter, AnonymousAuthenticationFilter.class);
+        return http.build();
+    }
+
+    // This API accepts bearer headers, not browser cookies, so CSRF and form/basic login are not needed.
+    private void disableBrowserLoginMechanisms(HttpSecurity http) throws Exception {
+        http.csrf(AbstractHttpConfigurer::disable);
+        http.formLogin(AbstractHttpConfigurer::disable);
+        http.httpBasic(AbstractHttpConfigurer::disable);
+        http.logout(AbstractHttpConfigurer::disable);
+    }
+
+    private void makeStateless(HttpSecurity http) throws Exception {
+        http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        http.requestCache(AbstractHttpConfigurer::disable);
+    }
+
+    private void requireAuthenticationExceptPublicEndpoints(HttpSecurity http) throws Exception {
+        http.authorizeHttpRequests(requests -> requests
+                .requestMatchers(BearerAccess::isPublic).permitAll()
+                .anyRequest().authenticated());
+    }
+
+    private void writeJsonErrorResponses(HttpSecurity http) throws Exception {
+        http.exceptionHandling(errors -> errors
+                .authenticationEntryPoint((request, response, exception) -> BearerAccess.writeUnauthorized(response))
+                .accessDeniedHandler((request, response, exception) -> writeForbidden(response)));
     }
 
     @Bean

@@ -38,10 +38,10 @@ public class CampaignDeliveryService {
         Campaign campaign = campaigns.findById(campaignId)
                 .orElseThrow(() -> new NotFoundException("Campaign not found"));
         CampaignAccess.requireAssignedAnalyst(campaign.getOrganization(), campaign.getAnalyst(), actor);
+
         return results.findAllByCampaign_Id(campaignId).stream()
-                .filter(result -> result.getDeliveryStatus() != null)
-                .map(result -> new CampaignDeliveryRecord(result.getRecipientEmail(), result.getDeliveryStatus(),
-                        result.getSentAt()))
+                .filter(CampaignDeliveryService::isQueued)
+                .map(CampaignDeliveryService::toRecord)
                 .toList();
     }
 
@@ -52,16 +52,8 @@ public class CampaignDeliveryService {
         Campaign campaign = campaigns.findLockedById(campaignId)
                 .orElseThrow(() -> new NotFoundException("Campaign not found"));
         CampaignAccess.requireAssignedAnalyst(campaign.getOrganization(), campaign.getAnalyst(), actor);
-        // Reject legacy cross-organization targets here with a 409, before CampaignResult's invariant guard.
-        campaign.requireSingleOrganization();
-        campaign.requireActive();
-        requireSender(sender);
-        if (campaign.getTemplate().getSubject() == null || campaign.getTemplate().getBodyHtml() == null) {
-            throw new InvalidInputException("Email subject and HTML body are required");
-        }
-        if (connections.findByOrganization_Id(campaign.getOrganization().getId()).isEmpty()) {
-            throw new ConflictException("Organization has no Gmail connection");
-        }
+
+        requireReadyToQueue(campaign, sender);
         queueParticipants(campaign, sender);
     }
 
@@ -76,9 +68,9 @@ public class CampaignDeliveryService {
     }
 
     @Transactional
-    public void confirm(Long resultId, String messageId) {
+    public void confirm(Long resultId, String messageId, String threadId) {
         CampaignResult result = results.findForDeliveryById(resultId).orElseThrow();
-        result.confirmDelivery(messageId, Instant.now());
+        result.confirmDelivery(messageId, threadId, Instant.now());
     }
 
     @Transactional
@@ -87,24 +79,60 @@ public class CampaignDeliveryService {
         result.failDelivery(status);
     }
 
-    private void queueParticipants(Campaign campaign, String sender) {
-        Map<Long, CampaignResult> resultsByTarget = new HashMap<>();
-        for (CampaignResult result : results.findAllByCampaign_Id(campaign.getId())) {
-            resultsByTarget.put(result.getTarget().getId(), result);
+    private void requireReadyToQueue(Campaign campaign, String sender) {
+        // Reject legacy cross-organization targets here with a 409, before CampaignResult's invariant guard.
+        campaign.requireSingleOrganization();
+        campaign.requireActive();
+        requireSender(sender);
+        requireTemplateContent(campaign);
+        requireGmailConnection(campaign);
+    }
+
+    private void requireTemplateContent(Campaign campaign) {
+        if (campaign.getTemplate().getSubject() == null || campaign.getTemplate().getBodyHtml() == null) {
+            throw new InvalidInputException("Email subject and HTML body are required");
         }
+    }
+
+    private void requireGmailConnection(Campaign campaign) {
+        if (connections.findByOrganization_Id(campaign.getOrganization().getId()).isEmpty()) {
+            throw new ConflictException("Organization has no Gmail connection");
+        }
+    }
+
+    private void queueParticipants(Campaign campaign, String sender) {
+        Map<Long, CampaignResult> resultsByTarget = existingResultsByTarget(campaign);
+
         for (User target : campaign.getTargets()) {
-            Long targetId = target.getId();
-            CampaignResult result = resultsByTarget.get(targetId);
-            if (result == null) {
-                result = new CampaignResult(campaign, target);
-                resultsByTarget.put(targetId, result);
-            }
-            if (result.getDeliveryStatus() != null || result.getSentAt() != null) {
+            // Reusing the map entry also covers a target that appears twice in the list.
+            CampaignResult result = resultsByTarget.computeIfAbsent(
+                    target.getId(), id -> new CampaignResult(campaign, target));
+            if (wasAlreadyAttempted(result)) {
                 continue;
             }
             result.queueDelivery(sender);
             results.save(result);
         }
+    }
+
+    private Map<Long, CampaignResult> existingResultsByTarget(Campaign campaign) {
+        Map<Long, CampaignResult> byTarget = new HashMap<>();
+        for (CampaignResult result : results.findAllByCampaign_Id(campaign.getId())) {
+            byTarget.put(result.getTarget().getId(), result);
+        }
+        return byTarget;
+    }
+
+    private static boolean wasAlreadyAttempted(CampaignResult result) {
+        return result.getDeliveryStatus() != null || result.getSentAt() != null;
+    }
+
+    private static boolean isQueued(CampaignResult result) {
+        return result.getDeliveryStatus() != null;
+    }
+
+    private static CampaignDeliveryRecord toRecord(CampaignResult result) {
+        return new CampaignDeliveryRecord(result.getRecipientEmail(), result.getDeliveryStatus(), result.getSentAt());
     }
 
     private void markStaleDeliveriesUnknown() {

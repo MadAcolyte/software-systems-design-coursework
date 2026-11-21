@@ -3,6 +3,7 @@ package com.dev.backend.gmail;
 import com.dev.backend.email.DeliveryOutcomeUnknownException;
 import com.dev.backend.email.MessageNotSentException;
 import com.dev.backend.email.OutgoingEmail;
+import com.dev.backend.email.SentMessage;
 import com.google.api.client.json.gson.GsonFactory;
 import com.google.api.client.testing.http.MockHttpTransport;
 import com.google.api.client.testing.http.MockLowLevelHttpRequest;
@@ -52,7 +53,7 @@ class GmailSenderTest {
         String html = "<p>Wiadomo\u015b\u0107 \u2713</p>\r\nBcc: body@example.com\n".repeat(100);
 
         assertEquals("gmail-message-id", sender.send(1L,
-                new OutgoingEmail("sender@example.com", "recipient@example.com", subject, html)));
+                new OutgoingEmail("sender@example.com", "recipient@example.com", subject, html)).messageId());
 
         MockLowLevelHttpRequest request = transport.getLowLevelHttpRequest();
         assertEquals("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", request.getUrl());
@@ -70,6 +71,28 @@ class GmailSenderTest {
         assertEquals(html.replace("\r\n", "\n"), ((String) email.getContent()).replace("\r\n", "\n"));
         verify(tokens).getAccessToken(1L);
         verifyNoMoreInteractions(tokens);
+    }
+
+    @Test
+    void placesReplyInThreadWithReferenceHeadersAndReturnsThreadId() throws Exception {
+        MockHttpTransport replyTransport = new MockHttpTransport.Builder()
+                .setLowLevelHttpResponse(new MockLowLevelHttpResponse().setContentType("application/json")
+                        .setContent("{\"id\":\"reply-id\",\"threadId\":\"thread-123\"}"))
+                .build();
+        GmailSender replySender = new GmailSender(tokens, replyTransport);
+
+        SentMessage sent = replySender.send(1L,
+                VALID_EMAIL.asReplyInThread("thread-123", "<msg-42@mail.gmail.com>"));
+
+        assertEquals("reply-id", sent.messageId());
+        assertEquals("thread-123", sent.threadId());
+        Message payload = GsonFactory.getDefaultInstance()
+                .fromString(replyTransport.getLowLevelHttpRequest().getContentAsString(), Message.class);
+        assertEquals("thread-123", payload.getThreadId());
+        MimeMessage mime = new MimeMessage(Session.getInstance(new Properties()),
+                new ByteArrayInputStream(Base64.getUrlDecoder().decode(payload.getRaw())));
+        assertEquals("<msg-42@mail.gmail.com>", mime.getHeader("In-Reply-To", null));
+        assertEquals("<msg-42@mail.gmail.com>", mime.getHeader("References", null));
     }
 
     @Test
@@ -115,6 +138,7 @@ class GmailSenderTest {
         MessageNotSentException error = assertThrows(MessageNotSentException.class,
                 () -> sender.send(1L, VALID_EMAIL));
 
+        assertEquals("Gmail access could not be obtained for this organization: No connection", error.getMessage());
         assertNull(error.getCause());
         assertNull(transport.getLowLevelHttpRequest());
     }
@@ -126,8 +150,31 @@ class GmailSenderTest {
         DeliveryOutcomeUnknownException error = assertThrows(DeliveryOutcomeUnknownException.class,
                 () -> sender.send(1L, VALID_EMAIL));
 
-        assertEquals("Gmail sending failed; delivery status may be unknown", error.getMessage());
+        assertEquals("Gmail sending failed (HTTP 403); delivery status may be unknown", error.getMessage());
         assertNull(error.getCause());
+    }
+
+    @Test
+    void keepsOnlyGoogleErrorReasonFromRejection() {
+        response.setStatusCode(400).setContent("{\"error\":{\"code\":400,\"message\":\"access-secret private-body\","
+                + "\"errors\":[{\"reason\":\"invalidArgument\",\"message\":\"private-body\"}]}}");
+
+        DeliveryOutcomeUnknownException error = assertThrows(DeliveryOutcomeUnknownException.class,
+                () -> sender.send(1L, VALID_EMAIL));
+
+        assertEquals("Gmail sending failed (HTTP 400) (invalidArgument); delivery status may be unknown",
+                error.getMessage());
+    }
+
+    @Test
+    void ignoresGoogleErrorReasonThatIsNotAPlainIdentifier() {
+        response.setStatusCode(400).setContent(
+                "{\"error\":{\"code\":400,\"errors\":[{\"reason\":\"access-secret private body\"}]}}");
+
+        DeliveryOutcomeUnknownException error = assertThrows(DeliveryOutcomeUnknownException.class,
+                () -> sender.send(1L, VALID_EMAIL));
+
+        assertFalse(error.getMessage().contains("secret"));
     }
 
     @Test

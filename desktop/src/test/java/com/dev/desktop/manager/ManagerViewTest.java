@@ -1,6 +1,7 @@
 package com.dev.desktop.manager;
 
 import com.dev.desktop.Constants;
+import com.dev.desktop.JavaFxToolkit;
 import com.dev.desktop.MainFormNavigator;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginFormController;
@@ -45,17 +46,7 @@ class ManagerViewTest {
 
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FutureTask<Void> ready = new FutureTask<>(() -> {
-            Platform.setImplicitExit(false);
-            return null;
-        });
-        Platform.startup(ready);
-        ready.get(10, TimeUnit.SECONDS);
-    }
-
-    @AfterAll
-    static void stopJavaFx() {
-        Platform.exit();
+        JavaFxToolkit.start();
     }
 
     @BeforeEach
