@@ -67,6 +67,11 @@ class CampaignEndpointsTest {
                 .andExpect(jsonPath("$.targets[0].id").value(2))
                 .andExpect(jsonPath("$.createdBy.id").value(1))
                 .andExpect(jsonPath("$.createdBy.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.organization").doesNotExist())
+                .andExpect(jsonPath("$.targets[0].lastLoginAt").doesNotExist())
+                .andExpect(jsonPath("$.targets[0].organization").doesNotExist())
+                .andExpect(jsonPath("$.template.createdBy").doesNotExist())
+                .andExpect(jsonPath("$.template.bodyHtml").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         Number id = JsonPath.read(response, "$.id");
         String url = "/campaigns/" + id;
@@ -222,7 +227,7 @@ class CampaignEndpointsTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.organization.id").value(1))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
         mvc.perform(post("/templates").header("Authorization", bearer).contentType("application/json").content(body))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.createdBy.id").value(3));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.createdById").value(3));
         for (String path : List.of("/users", "/templates")) {
             mvc.perform(post(path).header("Authorization", bearer).contentType("application/json").content(body))
                     .andExpect(status().isConflict());

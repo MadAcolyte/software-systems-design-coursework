@@ -26,8 +26,9 @@ public class UserController {
     }
 
     @GetMapping("/users")
-    public List<User> getAllUsers(@AuthenticationPrincipal User actor) {
-        return users.findAllByOrganization_Id(actor.requireOrganizationId());
+    public List<UserResponse> getAllUsers(@AuthenticationPrincipal User actor) {
+        return users.findAllByOrganization_Id(actor.requireOrganizationId()).stream()
+                .map(UserResponse::from).toList();
     }
 
     public record DirectoryEntry(Long id, String name, String surname, String email, UserRole role) {}
@@ -41,7 +42,11 @@ public class UserController {
     }
 
     @GetMapping("/users/{id}")
-    public User getUserById(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+    public UserResponse getUserById(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        return UserResponse.from(findUser(id, actor));
+    }
+
+    private User findUser(Long id, User actor) {
         return users.findByIdAndOrganization_Id(id, actor.requireOrganizationId())
                 .orElseThrow(() -> new NotFoundException("User not found"));
     }
@@ -56,7 +61,7 @@ public class UserController {
     @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
-    public User createUser(@RequestBody NewUser request, @AuthenticationPrincipal User actor) {
+    public UserResponse createUser(@RequestBody NewUser request, @AuthenticationPrincipal User actor) {
         actor.requireOrganizationId();
         if (request.id() == null || request.role() == null) {
             throw new InvalidInputException("User ID and role are required");
@@ -67,27 +72,27 @@ public class UserController {
         User user = new User(request.id(), request.name(), request.surname(), request.email(),
                 request.passwordHash(), null, Instant.now(), request.role(), actor.getOrganization());
         entities.persist(user);
-        return user;
+        return UserResponse.from(user);
     }
 
     public record ProfileEdit(String name, String surname, String email) {}
 
     @PutMapping("/users/{id}")
     @Transactional
-    public User updateUser(@PathVariable("id") Long id, @RequestBody ProfileEdit edit,
-                           @AuthenticationPrincipal User actor) {
-        User user = getUserById(id, actor);
+    public UserResponse updateUser(@PathVariable("id") Long id, @RequestBody ProfileEdit edit,
+                                   @AuthenticationPrincipal User actor) {
+        User user = findUser(id, actor);
         user.setName(edit.name());
         user.setSurname(edit.surname());
         user.setEmail(edit.email());
-        return user;
+        return UserResponse.from(user);
     }
 
     @DeleteMapping("/users/{id}")
     @Transactional
-    public User deleteUser(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
-        User user = getUserById(id, actor);
+    public UserResponse deleteUser(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        User user = findUser(id, actor);
         users.delete(user);
-        return user;
+        return UserResponse.from(user);
     }
 }

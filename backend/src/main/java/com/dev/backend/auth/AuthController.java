@@ -1,6 +1,7 @@
 package com.dev.backend.auth;
 
 import com.dev.backend.user.User;
+import com.dev.backend.user.UserResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -22,8 +23,8 @@ public class AuthController {
     }
 
     @GetMapping("/auth/me")
-    public User me(@AuthenticationPrincipal User user) {
-        return user;
+    public UserResponse me(@AuthenticationPrincipal User user) {
+        return UserResponse.from(user);
     }
 
     @PostMapping("/auth/logout")
