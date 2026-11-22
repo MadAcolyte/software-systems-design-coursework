@@ -80,6 +80,20 @@ class CampaignResultTest {
         assertThrows(IllegalArgumentException.class, () -> new CampaignResult(campaign, manager));
     }
 
+    @Test
+    void queueDeliverySubstitutesLinkPlaceholderAndKeepsTrackingToken() {
+        Campaign linked = new Campaign("Linked", new PhishingTemplate(2L, "Template", null, "Subject",
+                "<a href=\"{{link}}\">reset</a>", null, null, null, null, manager),
+                manager, analyst, List.of(analyst));
+        linked.start(analyst);
+        CampaignResult linkedResult = new CampaignResult(linked, analyst);
+
+        linkedResult.queueDelivery(SENDER, "tok-9", "https://host/landing/tok-9");
+
+        assertEquals("<a href=\"https://host/landing/tok-9\">reset</a>", linkedResult.toOutgoingEmail().bodyHtml());
+        assertEquals("tok-9", linkedResult.getTrackingToken());
+    }
+
     private void send() {
         campaign.start(analyst);
         deliver();

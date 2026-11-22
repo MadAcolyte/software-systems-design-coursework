@@ -40,6 +40,7 @@ class GeminiReplyGeneratorTest {
         MockHttpTransport transport = new MockHttpTransport.Builder().setLowLevelHttpResponse(response).build();
         GeminiProperties properties = new GeminiProperties();
         properties.setApiKey("gemini-secret");
+        properties.setModel("gemini-2.5-flash");
         properties.setBaseUrl("https://generativelanguage.googleapis.com/v1beta/");
         GeminiReplyGenerator generator = new GeminiReplyGenerator(properties, transport);
 

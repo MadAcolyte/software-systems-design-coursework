@@ -60,7 +60,7 @@ class GmailOAuthServiceTest {
         service = new GmailOAuthService(properties, connections, users, cipher, flow, clock);
         when(clock.instant()).thenReturn(NOW);
         when(users.findById(1L)).thenReturn(Optional.of(engineer));
-        when(connections.findByOrganization_Id(anyLong())).thenReturn(Optional.empty());
+        when(connections.findByOrganization_IdAndPurpose(anyLong(), any())).thenReturn(Optional.empty());
         response.setContent("{\"access_token\":\"access-secret\",\"refresh_token\":\"refresh-secret\","
                 + "\"token_type\":\"Bearer\",\"scope\":\"" + SCOPE + "\"}");
     }
@@ -112,7 +112,7 @@ class GmailOAuthServiceTest {
     @Test
     void engineerDisconnectDeletesExistingConnection() {
         GmailConnection existing = new GmailConnection(engineer.getOrganization(), "encrypted", SCOPE);
-        when(connections.findByOrganization_Id(1L)).thenReturn(Optional.of(existing));
+        when(connections.findByOrganization_IdAndPurpose(1L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.of(existing));
 
         service.disconnect(engineer);
 
@@ -207,7 +207,7 @@ class GmailOAuthServiceTest {
     void refusesToOverwriteAnExistingConnectionAtStartOrCallback() {
         GmailConnection existing = new GmailConnection(engineer.getOrganization(), "encrypted", SCOPE);
         String state = state();
-        when(connections.findByOrganization_Id(1L)).thenReturn(Optional.of(existing));
+        when(connections.findByOrganization_IdAndPurpose(1L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.of(existing));
 
         assertStatus(HttpStatus.CONFLICT, () -> service.startAuthorization(engineer));
         assertStatus(HttpStatus.CONFLICT, () -> service.completeAuthorization("code", state, null));

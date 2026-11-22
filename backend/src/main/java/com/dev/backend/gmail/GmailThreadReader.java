@@ -7,19 +7,13 @@ import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.services.gmail.Gmail;
 import com.google.api.services.gmail.model.Message;
-import com.google.api.services.gmail.model.MessagePart;
-import com.google.api.services.gmail.model.MessagePartHeader;
 import com.google.api.services.gmail.model.Thread;
-import jakarta.mail.internet.AddressException;
-import jakarta.mail.internet.InternetAddress;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 
 /**
@@ -95,77 +89,11 @@ public class GmailThreadReader {
     }
 
     private static IncomingEmail toIncomingEmail(Message message) {
-        MessagePart payload = message.getPayload();
+        // The thread reader keeps only the new text, so the persuasion prompt is not fed quoted history.
         return new IncomingEmail(
                 message.getThreadId(),
-                header(payload, "Message-ID"),
-                senderEmail(header(payload, "From")),
-                bodyText(message));
-    }
-
-    private static String header(MessagePart payload, String name) {
-        if (payload == null || payload.getHeaders() == null) {
-            return null;
-        }
-        return payload.getHeaders().stream()
-                .filter(header -> name.equalsIgnoreCase(header.getName()))
-                .map(MessagePartHeader::getValue)
-                .findFirst()
-                .orElse(null);
-    }
-
-    private static String senderEmail(String fromHeader) {
-        if (fromHeader == null) {
-            return null;
-        }
-        try {
-            InternetAddress[] parsed = InternetAddress.parse(fromHeader);
-            return parsed.length > 0 ? parsed[0].getAddress() : fromHeader;
-        } catch (AddressException exception) {
-            return fromHeader;
-        }
-    }
-
-    private static String bodyText(Message message) {
-        String plain = findPlainText(message.getPayload());
-        if (plain != null && !plain.isBlank()) {
-            return stripQuotedReply(plain);
-        }
-        return message.getSnippet();
-    }
-
-    private static String findPlainText(MessagePart part) {
-        if (part == null) {
-            return null;
-        }
-        if (part.getMimeType() != null && part.getMimeType().startsWith("text/plain")
-                && part.getBody() != null && part.getBody().getData() != null) {
-            return new String(Base64.getUrlDecoder().decode(part.getBody().getData()), StandardCharsets.UTF_8);
-        }
-        if (part.getParts() != null) {
-            for (MessagePart child : part.getParts()) {
-                String found = findPlainText(child);
-                if (found != null) {
-                    return found;
-                }
-            }
-        }
-        return null;
-    }
-
-    /** Keeps only the new text, dropping the quoted history mail clients append under the reply. */
-    private static String stripQuotedReply(String body) {
-        StringBuilder kept = new StringBuilder();
-        for (String line : body.split("\n", -1)) {
-            String trimmed = line.strip();
-            if (trimmed.startsWith(">")) {
-                continue;
-            }
-            if (trimmed.matches("On .*wrote:")) {
-                break;
-            }
-            kept.append(line).append('\n');
-        }
-        return kept.toString().strip();
+                GmailMessages.header(message, "Message-ID"),
+                GmailMessages.senderEmail(message),
+                GmailMessages.stripQuotedReply(GmailMessages.plainText(message)));
     }
 }

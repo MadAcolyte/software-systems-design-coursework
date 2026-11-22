@@ -10,7 +10,8 @@ final class BearerAccess {
     static boolean isPublic(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         return request.getMethod().equals("POST") && path.equals("/auth/login")
-                || request.getMethod().equals("GET") && path.equals("/gmail/oauth/callback");
+                || request.getMethod().equals("GET") && path.equals("/gmail/oauth/callback")
+                || request.getMethod().equals("GET") && path.startsWith("/landing/");
     }
 
     static void writeUnauthorized(HttpServletResponse response) throws IOException {

@@ -56,13 +56,13 @@ class GmailControllerTest {
     void engineerCanRequestAuthorizationUrlWithoutReturningCredentials() throws Exception {
         User engineer = user(UserRole.CYBERSECURITY_ENGINEER);
         when(auth.authenticate("valid")).thenReturn(engineer);
-        when(oauth.startAuthorization(engineer)).thenReturn("https://accounts.google.com/test?state=random");
+        when(oauth.startAuthorization(engineer, GmailConnectionPurpose.SENDER)).thenReturn("https://accounts.google.com/test?state=random");
         mvc.perform(post("/gmail/connection/authorize").header("Authorization", "Bearer valid"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.authorizationUrl").value("https://accounts.google.com/test?state=random"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist());
-        verify(oauth).startAuthorization(engineer);
+        verify(oauth).startAuthorization(engineer, GmailConnectionPurpose.SENDER);
     }
 
     @Test
@@ -71,7 +71,7 @@ class GmailControllerTest {
         when(auth.authenticate("valid")).thenReturn(engineer);
         mvc.perform(delete("/gmail/connection").header("Authorization", "Bearer valid"))
                 .andExpect(status().isOk());
-        verify(oauth).disconnect(engineer);
+        verify(oauth).disconnect(engineer, GmailConnectionPurpose.SENDER);
 
         when(auth.authenticate("employee")).thenReturn(user(UserRole.EMPLOYEE));
         mvc.perform(delete("/gmail/connection").header("Authorization", "Bearer employee"))

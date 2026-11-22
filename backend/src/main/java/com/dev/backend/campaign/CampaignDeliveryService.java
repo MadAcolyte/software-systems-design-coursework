@@ -4,9 +4,11 @@ import com.dev.backend.email.EmailAddresses;
 import com.dev.backend.error.ConflictException;
 import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.error.NotFoundException;
+import com.dev.backend.gmail.GmailConnectionPurpose;
 import com.dev.backend.repository.CampaignRepo;
 import com.dev.backend.repository.CampaignResultRepo;
 import com.dev.backend.repository.GmailConnectionRepo;
+import com.dev.backend.tracking.TrackingLinks;
 import com.dev.backend.user.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,11 +27,14 @@ public class CampaignDeliveryService {
     private final CampaignRepo campaigns;
     private final CampaignResultRepo results;
     private final GmailConnectionRepo connections;
+    private final TrackingLinks trackingLinks;
 
-    public CampaignDeliveryService(CampaignRepo campaigns, CampaignResultRepo results, GmailConnectionRepo connections) {
+    public CampaignDeliveryService(CampaignRepo campaigns, CampaignResultRepo results,
+                                   GmailConnectionRepo connections, TrackingLinks trackingLinks) {
         this.campaigns = campaigns;
         this.results = results;
         this.connections = connections;
+        this.trackingLinks = trackingLinks;
     }
 
     /** Lists queued deliveries in any campaign state; unqueued observation records are omitted. */
@@ -95,7 +100,8 @@ public class CampaignDeliveryService {
     }
 
     private void requireGmailConnection(Campaign campaign) {
-        if (connections.findByOrganization_Id(campaign.getOrganization().getId()).isEmpty()) {
+        if (connections.findByOrganization_IdAndPurpose(
+                campaign.getOrganization().getId(), GmailConnectionPurpose.SENDER).isEmpty()) {
             throw new ConflictException("Organization has no Gmail connection");
         }
     }
@@ -110,7 +116,8 @@ public class CampaignDeliveryService {
             if (wasAlreadyAttempted(result)) {
                 continue;
             }
-            result.queueDelivery(sender);
+            String token = trackingLinks.newToken();
+            result.queueDelivery(sender, token, trackingLinks.linkForToken(token));
             results.save(result);
         }
     }

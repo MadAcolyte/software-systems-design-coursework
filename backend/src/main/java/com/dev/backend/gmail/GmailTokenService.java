@@ -42,10 +42,14 @@ public class GmailTokenService {
      * The caller must first authorize access to the organization. Tokens stay inside the backend.
      */
     public String getAccessToken(Long organizationId) {
+        return getAccessToken(organizationId, GmailConnectionPurpose.SENDER);
+    }
+
+    public String getAccessToken(Long organizationId, GmailConnectionPurpose purpose) {
         if (organizationId == null) {
             throw new IllegalArgumentException("Organization ID is required");
         }
-        GmailConnection connection = connections.findByOrganization_Id(organizationId)
+        GmailConnection connection = connections.findByOrganization_IdAndPurpose(organizationId, purpose)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                         "Organization has no Gmail connection"));
         String refreshToken = tokenCipher.decrypt(organizationId, connection.getEncryptedRefreshToken());

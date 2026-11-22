@@ -7,6 +7,7 @@ import com.dev.backend.conversation.ReplyConversation;
 import com.dev.backend.email.IncomingEmail;
 import com.dev.backend.repository.CampaignResultRepo;
 import com.dev.backend.repository.ReplyConversationRepo;
+import com.dev.backend.tracking.TrackingLinks;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,19 +26,21 @@ public class PersuasionReplyService {
     private final CampaignResultRepo results;
     private final ReplyConversationRepo conversations;
     private final PersuasionProperties properties;
+    private final TrackingLinks trackingLinks;
     private final Clock clock;
 
     @Autowired
     public PersuasionReplyService(CampaignResultRepo results, ReplyConversationRepo conversations,
-                                  PersuasionProperties properties) {
-        this(results, conversations, properties, Clock.systemUTC());
+                                  PersuasionProperties properties, TrackingLinks trackingLinks) {
+        this(results, conversations, properties, trackingLinks, Clock.systemUTC());
     }
 
     PersuasionReplyService(CampaignResultRepo results, ReplyConversationRepo conversations,
-                           PersuasionProperties properties, Clock clock) {
+                           PersuasionProperties properties, TrackingLinks trackingLinks, Clock clock) {
         this.results = results;
         this.conversations = conversations;
         this.properties = properties;
+        this.trackingLinks = trackingLinks;
         this.clock = clock;
     }
 
@@ -63,7 +66,9 @@ public class PersuasionReplyService {
         conversation.recordTargetMessage(inbound.rfcMessageId(), inbound.text(), now);
         result.recordReplied(now);
 
-        String trainingLink = result.getCampaign().getTemplate().getLandingPageUrl();
+        String trainingLink = result.getTrackingToken() == null
+                ? null
+                : trackingLinks.linkForToken(result.getTrackingToken());
         if (isBlank(trainingLink) || !conversation.canReplyAgain(properties.getMaxReplies())) {
             conversations.save(conversation);
             return Optional.empty();

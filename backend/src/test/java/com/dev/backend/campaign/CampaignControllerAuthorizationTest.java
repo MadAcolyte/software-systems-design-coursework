@@ -9,7 +9,9 @@ import com.dev.backend.repository.CampaignRepo;
 import com.dev.backend.repository.CampaignResultRepo;
 import com.dev.backend.repository.GmailConnectionRepo;
 import com.dev.backend.gmail.GmailConnection;
+import com.dev.backend.gmail.GmailConnectionPurpose;
 import com.dev.backend.repository.TemplateRepo;
+import com.dev.backend.tracking.TrackingLinks;
 import com.dev.backend.repository.UserRepo;
 import com.dev.backend.template.PhishingTemplate;
 import com.dev.backend.user.User;
@@ -71,7 +73,7 @@ class CampaignControllerAuthorizationTest {
     @EnableWebMvc
     @EnableWebSecurity
     @Import({SecurityConfig.class, CampaignService.class, CampaignDeliveryService.class,
-            CampaignSummaryService.class, ApiExceptionHandler.class})
+            CampaignSummaryService.class, ApiExceptionHandler.class, TrackingLinks.class})
     static class TestConfig {
         @Bean
         CampaignRepo repository() {
@@ -323,7 +325,7 @@ class CampaignControllerAuthorizationTest {
         campaign.getTemplate().setSubject("Subject");
         campaign.getTemplate().setBodyHtml("<p>Body</p>");
         when(repository.findLockedById(1L)).thenReturn(Optional.of(campaign));
-        when(context.getBean(GmailConnectionRepo.class).findByOrganization_Id(1L)).thenReturn(Optional.of(
+        when(context.getBean(GmailConnectionRepo.class).findByOrganization_IdAndPurpose(1L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.of(
                 new GmailConnection(campaign.getOrganization(), "encrypted", "scope")));
         String url = "/campaigns/1/send";
         String body = "{\"sender\":\"sender@example.com\"}";

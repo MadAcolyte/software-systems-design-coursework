@@ -44,6 +44,8 @@ public class CampaignResult {
     private Instant deliveryStartedAt;
     private String gmailMessageId;
     private String gmailThreadId;
+    @Column(unique = true)
+    private String trackingToken;
     private String senderEmail;
     private String recipientEmail;
     private String emailSubject;
@@ -72,8 +74,16 @@ public class CampaignResult {
         }
     }
 
-    /** Captures the content so later user/template edits cannot change queued messages. */
     public void queueDelivery(String sender) {
+        queueDelivery(sender, null, null);
+    }
+
+    /**
+     * Captures the content so later user/template edits cannot change queued messages. When a tracking
+     * link is given, the template's {@code {{link}}} placeholder is replaced with it so the click can
+     * be attributed to this participant.
+     */
+    public void queueDelivery(String sender, String trackingToken, String trackingLink) {
         if (deliveryStatus != null || sentAt != null) {
             throw new IllegalStateException("Delivery has already been queued or sent");
         }
@@ -81,8 +91,16 @@ public class CampaignResult {
         senderEmail = sender;
         recipientEmail = target.getEmail();
         emailSubject = campaign.getTemplate().getSubject();
-        emailBodyHtml = campaign.getTemplate().getBodyHtml();
+        emailBodyHtml = applyTrackingLink(campaign.getTemplate().getBodyHtml(), trackingLink);
+        this.trackingToken = trackingToken;
         deliveryStatus = DeliveryStatus.PENDING;
+    }
+
+    private static String applyTrackingLink(String bodyHtml, String trackingLink) {
+        if (bodyHtml == null || trackingLink == null) {
+            return bodyHtml;
+        }
+        return bodyHtml.replace("{{link}}", trackingLink);
     }
 
     /** The email captured by queueDelivery, unchanged by later user or template edits. */

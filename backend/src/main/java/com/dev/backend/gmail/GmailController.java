@@ -2,6 +2,7 @@ package com.dev.backend.gmail;
 
 import com.dev.backend.user.User;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,15 +26,26 @@ public class GmailController {
 
     @PreAuthorize("hasAuthority('CYBERSECURITY_ENGINEER')")
     @PostMapping("/gmail/connection/authorize")
-    public Map<String, String> startAuthorization(@AuthenticationPrincipal User actor, HttpServletResponse response) {
+    public Map<String, String> startAuthorization(@AuthenticationPrincipal User actor,
+                                                  @RequestParam(defaultValue = "sender") String purpose,
+                                                  HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
-        return Map.of("authorizationUrl", gmailOAuthService.startAuthorization(actor));
+        return Map.of("authorizationUrl", gmailOAuthService.startAuthorization(actor, parsePurpose(purpose)));
     }
 
     @PreAuthorize("hasAuthority('CYBERSECURITY_ENGINEER')")
     @DeleteMapping("/gmail/connection")
-    public void disconnect(@AuthenticationPrincipal User actor) {
-        gmailOAuthService.disconnect(actor);
+    public void disconnect(@AuthenticationPrincipal User actor,
+                           @RequestParam(defaultValue = "sender") String purpose) {
+        gmailOAuthService.disconnect(actor, parsePurpose(purpose));
+    }
+
+    private static GmailConnectionPurpose parsePurpose(String value) {
+        try {
+            return GmailConnectionPurpose.valueOf(value.toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown Gmail connection purpose");
+        }
     }
 
     @GetMapping(value = "/gmail/oauth/callback", produces = MediaType.TEXT_PLAIN_VALUE)

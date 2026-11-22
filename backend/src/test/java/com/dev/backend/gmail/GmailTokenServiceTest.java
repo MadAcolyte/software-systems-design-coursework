@@ -39,7 +39,7 @@ class GmailTokenServiceTest {
         cipher = new GmailTokenCipher(properties);
         connection = new GmailConnection(new Organization(1L), cipher.encrypt(1L, "refresh-secret"),
                 GmailOAuthService.SEND_SCOPE);
-        when(connections.findByOrganization_Id(1L)).thenReturn(Optional.of(connection));
+        when(connections.findByOrganization_IdAndPurpose(1L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.of(connection));
         response.setContent("{\"access_token\":\"access-secret\",\"token_type\":\"Bearer\",\"expires_in\":3600}");
         service = service(transport);
     }
@@ -58,7 +58,7 @@ class GmailTokenServiceTest {
         assertEquals("test-client", form.getFirst("client_id"));
         assertEquals("client-secret", form.getFirst("client_secret"));
         assertEquals(encrypted, connection.getEncryptedRefreshToken());
-        verify(connections).findByOrganization_Id(1L);
+        verify(connections).findByOrganization_IdAndPurpose(1L, GmailConnectionPurpose.SENDER);
         verifyNoMoreInteractions(connections);
     }
 
@@ -79,20 +79,20 @@ class GmailTokenServiceTest {
 
     @Test
     void rejectsAnOrganizationWithoutGmailBeforeCallingGoogle() {
-        when(connections.findByOrganization_Id(2L)).thenReturn(Optional.empty());
+        when(connections.findByOrganization_IdAndPurpose(2L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.empty());
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.getAccessToken(2L));
 
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertNull(transport.getLowLevelHttpRequest());
-        verify(connections).findByOrganization_Id(2L);
+        verify(connections).findByOrganization_IdAndPurpose(2L, GmailConnectionPurpose.SENDER);
         verifyNoMoreInteractions(connections);
     }
 
     @Test
     void rejectsRefreshTokenCopiedFromAnotherOrganizationBeforeCallingGoogle() {
-        when(connections.findByOrganization_Id(2L)).thenReturn(Optional.of(
+        when(connections.findByOrganization_IdAndPurpose(2L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.of(
                 new GmailConnection(new Organization(2L), connection.getEncryptedRefreshToken(),
                         GmailOAuthService.SEND_SCOPE)));
 
@@ -111,7 +111,7 @@ class GmailTokenServiceTest {
         assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
         assertEquals("Google access token refresh failed (invalid_grant)", error.getReason());
         assertNull(error.getCause());
-        verify(connections).findByOrganization_Id(1L);
+        verify(connections).findByOrganization_IdAndPurpose(1L, GmailConnectionPurpose.SENDER);
         verifyNoMoreInteractions(connections);
     }
 

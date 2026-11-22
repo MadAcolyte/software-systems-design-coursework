@@ -32,4 +32,9 @@ public interface CampaignResultRepo extends JpaRepository<CampaignResult, Long> 
     /** Sent results whose thread may hold a recipient reply to poll; campaign and organization eager. */
     @EntityGraph(attributePaths = {"campaign", "campaign.organization"})
     List<CampaignResult> findAllByCampaign_StatusAndGmailThreadIdNotNull(CampaignStatus status);
+
+    /** Results for one reporter in campaigns of the given state; used to credit a forwarded report. */
+    List<CampaignResult> findAllByCampaign_StatusAndRecipientEmailIgnoreCase(CampaignStatus status, String recipientEmail);
+
+    Optional<CampaignResult> findByTrackingToken(String trackingToken);
 }

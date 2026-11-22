@@ -4,11 +4,14 @@ import com.dev.backend.repository.GmailConnectionRepo;
 import com.dev.backend.repository.UserRepo;
 import com.dev.backend.user.User;
 import com.dev.backend.user.UserRole;
+import com.google.api.client.auth.oauth2.TokenResponseException;
 import com.google.api.client.googleapis.auth.oauth2.GoogleAuthorizationCodeFlow;
 import com.google.api.client.googleapis.auth.oauth2.GoogleAuthorizationCodeRequestUrl;
 import com.google.api.client.googleapis.auth.oauth2.GoogleTokenResponse;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -23,6 +26,7 @@ import java.util.List;
 
 @Service
 public class GmailOAuthService {
+    private static final Logger log = LoggerFactory.getLogger(GmailOAuthService.class);
     static final String SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
     static final String READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
     private static final int MAX_SCOPE_LENGTH = 2048;
@@ -51,14 +55,19 @@ public class GmailOAuthService {
         this.pending = new PendingAuthorizations(clock);
     }
 
-    /** Starts an organization-scoped, single-use authorization attempt for an engineer. */
+    /** Starts a single-use authorization for the organization's sender mailbox. */
     public String startAuthorization(User actor) {
+        return startAuthorization(actor, GmailConnectionPurpose.SENDER);
+    }
+
+    /** Starts a single-use authorization for the given mailbox purpose of the engineer's organization. */
+    public String startAuthorization(User actor, GmailConnectionPurpose purpose) {
         requireEngineer(actor);
         Long organizationId = actor.getOrganization().getId();
-        requireNotConnected(organizationId);
+        requireNotConnected(organizationId, purpose);
 
         String verifier = Pkce.newVerifier();
-        String state = pending.start(actor.getId(), organizationId, verifier);
+        String state = pending.start(actor.getId(), organizationId, purpose, verifier);
         return buildAuthorizationUrl(state, verifier);
     }
 
@@ -68,17 +77,24 @@ public class GmailOAuthService {
         PendingAuthorizations.Attempt attempt = pending.consume(state);
         User actor = findInitiatingEngineer(attempt);
         requireAuthorizationCode(code, error);
-        requireNotConnected(attempt.organizationId());
+        requireNotConnected(attempt.organizationId(), attempt.purpose());
 
         GoogleTokenResponse tokens = exchangeCode(code, attempt.verifier());
-        saveConnection(actor, attempt.organizationId(), tokens);
+        saveConnection(actor, attempt.organizationId(), attempt.purpose(), tokens);
     }
 
-    /** Removes the organization's connection so an engineer can authorize again, e.g. to grant new scopes. */
+    /** Removes the organization's sender connection so an engineer can authorize it again. */
     @Transactional
     public void disconnect(User actor) {
+        disconnect(actor, GmailConnectionPurpose.SENDER);
+    }
+
+    /** Removes the organization's connection for one purpose, so an engineer can authorize it again. */
+    @Transactional
+    public void disconnect(User actor, GmailConnectionPurpose purpose) {
         requireEngineer(actor);
-        GmailConnection connection = connections.findByOrganization_Id(actor.getOrganization().getId())
+        GmailConnection connection = connections
+                .findByOrganization_IdAndPurpose(actor.getOrganization().getId(), purpose)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                         "Organization has no Gmail connection"));
         connections.delete(connection);
@@ -128,8 +144,17 @@ public class GmailOAuthService {
                     .setRedirectUri(redirectUri)
                     .set("code_verifier", verifier)
                     .execute();
+        } catch (TokenResponseException exception) {
+            // Google rejected the exchange. Its body can contain credentials, so log only the safe
+            // HTTP status and fixed error code (e.g. redirect_uri_mismatch, invalid_client).
+            String errorCode = exception.getDetails() == null ? null : exception.getDetails().getError();
+            log.warn("Gmail token exchange rejected by Google (HTTP {}){}",
+                    exception.getStatusCode(), GoogleErrorCodes.suffix(errorCode));
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Google token exchange failed; start authorization again");
         } catch (IOException exception) {
-            // Google's response or exception can contain credentials; never expose or chain it.
+            // Could not complete the call to Google (network, proxy or TLS); the type alone is safe to log.
+            log.warn("Gmail token exchange could not reach Google ({})", exception.getClass().getSimpleName());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "Google token exchange failed; start authorization again");
         }
@@ -152,9 +177,10 @@ public class GmailOAuthService {
         }
     }
 
-    private void saveConnection(User actor, Long organizationId, GoogleTokenResponse tokens) {
+    private void saveConnection(User actor, Long organizationId, GmailConnectionPurpose purpose,
+                                GoogleTokenResponse tokens) {
         String encryptedRefreshToken = tokenCipher.encrypt(organizationId, tokens.getRefreshToken());
-        GmailConnection connection = new GmailConnection(actor.getOrganization(), encryptedRefreshToken,
+        GmailConnection connection = new GmailConnection(actor.getOrganization(), purpose, encryptedRefreshToken,
                 tokens.getScope());
         try {
             // The database uniqueness constraint also protects simultaneous callbacks.
@@ -176,8 +202,8 @@ public class GmailOAuthService {
         }
     }
 
-    private void requireNotConnected(Long organizationId) {
-        if (connections.findByOrganization_Id(organizationId).isPresent()) {
+    private void requireNotConnected(Long organizationId, GmailConnectionPurpose purpose) {
+        if (connections.findByOrganization_IdAndPurpose(organizationId, purpose).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Organization already has a Gmail connection");
         }
     }

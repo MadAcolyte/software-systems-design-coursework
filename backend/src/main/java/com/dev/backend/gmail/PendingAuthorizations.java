@@ -23,11 +23,11 @@ final class PendingAuthorizations {
     }
 
     /** Records a new attempt and returns the unguessable state value that identifies it. */
-    String start(Long userId, Long organizationId, String verifier) {
+    String start(Long userId, Long organizationId, GmailConnectionPurpose purpose, String verifier) {
         Instant now = clock.instant();
         attempts.entrySet().removeIf(entry -> entry.getValue().isExpiredAt(now));
         String state = Pkce.randomUrlSafeToken();
-        attempts.put(state, new Attempt(userId, organizationId, verifier, now.plus(LIFETIME)));
+        attempts.put(state, new Attempt(userId, organizationId, purpose, verifier, now.plus(LIFETIME)));
         return state;
     }
 
@@ -40,7 +40,8 @@ final class PendingAuthorizations {
         return attempt;
     }
 
-    record Attempt(Long userId, Long organizationId, String verifier, Instant expiresAt) {
+    record Attempt(Long userId, Long organizationId, GmailConnectionPurpose purpose, String verifier,
+                   Instant expiresAt) {
         boolean isExpiredAt(Instant time) {
             return !time.isBefore(expiresAt);
         }

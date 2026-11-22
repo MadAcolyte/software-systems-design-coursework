@@ -10,6 +10,7 @@ import com.dev.backend.organization.Organization;
 import com.dev.backend.repository.CampaignResultRepo;
 import com.dev.backend.repository.ReplyConversationRepo;
 import com.dev.backend.template.PhishingTemplate;
+import com.dev.backend.tracking.TrackingLinks;
 import com.dev.backend.user.User;
 import com.dev.backend.user.UserRole;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,8 @@ class PersuasionReplyServiceTest {
     private final ReplyConversationRepo conversations = mock(ReplyConversationRepo.class);
     private final PersuasionProperties properties = new PersuasionProperties();
     private final PersuasionReplyService service = new PersuasionReplyService(
-            results, conversations, properties, Clock.fixed(now, ZoneOffset.UTC));
+            results, conversations, properties, new TrackingLinks("http://localhost:8080"),
+            Clock.fixed(now, ZoneOffset.UTC));
     private final CampaignResult result = sentResult("https://training.example.com/landing");
 
     @Test
@@ -62,7 +64,7 @@ class PersuasionReplyServiceTest {
 
         PersuasionContext context = reply.context();
         assertEquals("it-support@example.com", context.personaName());
-        assertEquals("https://training.example.com/landing", context.trainingLink());
+        assertEquals("http://localhost:8080/landing/tok-1", context.trainingLink());
         assertEquals(1, context.history().size());
         assertEquals(ReplyRole.FROM_TARGET, context.history().get(0).role());
         assertEquals("Is this real?", context.history().get(0).text());
@@ -95,9 +97,16 @@ class PersuasionReplyServiceTest {
     }
 
     @Test
-    void skipsWhenTemplateHasNoTrainingLink() {
-        CampaignResult noLink = sentResult(null);
-        when(results.findById(RESULT_ID)).thenReturn(Optional.of(noLink));
+    void skipsWhenResultHasNoTrackingToken() {
+        PhishingTemplate template = new PhishingTemplate(1L, "Template", null, "Reset your password",
+                "<p>Reset now</p>", null, null, null, null, manager);
+        Campaign campaign = new Campaign("Campaign", template, manager, analyst, List.of(target));
+        campaign.start(analyst);
+        CampaignResult noToken = new CampaignResult(campaign, target);
+        noToken.queueDelivery("it-support@example.com"); // legacy queue without a tracking token
+        noToken.beginDelivery(sentAt);
+        noToken.confirmDelivery("msg-1", "thread-1", sentAt);
+        when(results.findById(RESULT_ID)).thenReturn(Optional.of(noToken));
         when(conversations.findByResult_Id(RESULT_ID)).thenReturn(Optional.empty());
         when(conversations.save(any())).thenAnswer(call -> call.getArgument(0));
 
@@ -123,7 +132,7 @@ class PersuasionReplyServiceTest {
         Campaign campaign = new Campaign("Campaign", template, manager, analyst, List.of(target));
         campaign.start(analyst);
         CampaignResult sent = new CampaignResult(campaign, target);
-        sent.queueDelivery("it-support@example.com");
+        sent.queueDelivery("it-support@example.com", "tok-1", "http://localhost:8080/landing/tok-1");
         sent.beginDelivery(sentAt);
         sent.confirmDelivery("msg-1", "thread-1", sentAt);
         return sent;
