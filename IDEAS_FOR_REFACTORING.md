@@ -1,8 +1,21 @@
 # Refactoring notes
 
-Updated 19 November 2026. The plan written on 18 November is complete or superseded: update endpoints use the path ID, `TemplateRepo` uses `Long`, campaign changes lock the row, targets are checked against the organization, login returns one result, and the manager decoder, date helpers, shared fixtures and loopback test server exist. This file now lists what changed in the latest clean-code pass and what is still open.
+Updated 24 November 2026. The plan written on 18 November is complete or superseded: update endpoints use the path ID, `TemplateRepo` uses `Long`, campaign changes lock the row, targets are checked against the organization, login returns one result, and the manager decoder, date helpers, shared fixtures and loopback test server exist. This file lists what changed in the clean-code passes and what is still open.
 
-Verification after the last change: `.\mvnw.cmd clean test` passed with 161 backend and 36 desktop tests. With JDK 23 or newer, add `-Dmaven.compiler.proc=full` so Lombok runs.
+Verification after the last change: `.\mvnw.cmd clean test` passed with 259 backend and 60 desktop tests. With JDK 23 or newer, add `-Dmaven.compiler.proc=full` so Lombok runs.
+
+## Done in the clean-code pass (24 November 2026)
+
+No route changed. Campaign JSON shrank back to the `CampaignResponse` shape the desktop already reads.
+
+| Area | Change |
+|---|---|
+| Campaign JSON | The `fix/response-records` merge had dropped the `CampaignController` change, so campaigns were again serialized as entities (target `lastLoginAt` and organization, template `createdBy` and body). It returns `CampaignResponse` again. |
+| Users | Deleting the organization's last engineer is now refused, like demoting them (`requireAnotherEngineer`). `/users/directory` returns `UserSummary`. |
+| Training | Entities throw `InvalidInputException` / `ConflictException` directly, so the services no longer catch and rethrow `IllegalArgumentException`. New `TrainingRulesTest`. |
+| Gmail | `GmailClients.connect` is the one place that gets a mailbox token and builds a credential-safe error message (was copied in the sender and both readers). Overloads used only by tests were removed. |
+| Desktop API | One `http.ApiException`, `http.ApiErrorMessages`, `http.JsonFields` and `auth.SessionApiClient` replace the transport code copied into five API clients. Each client only declares its paths, its four error texts and its JSON mapping. Every 2xx counts as success. |
+| Desktop tasks | `BackgroundTask` replaces the identical `EmployeeRequest`, `EngineerRequest` and `ManagerRequest`. |
 
 ## Done in the clean-code pass (19 November 2026)
 
@@ -25,8 +38,8 @@ No route, JSON shape or database column changed.
 
 Each of these changes the API, the stored data or a product rule.
 
-1. **Return response records instead of JPA entities.** Campaign responses currently include each target's `lastLoginAt` and organization, and templates include the full `createdBy` user. `/users/directory` already uses a small record. Changing this alters the JSON the desktop reads, so update both sides together.
-2. **User and template creation.** Clients choose the IDs (`existsById` then persist, which races), and `POST /users` accepts a `passwordHash`. Decide on server-generated IDs, accepting a plain password hashed by `PasswordHasher`, and whether `UserService` / `TemplateService` should own this, as `CampaignService` does for campaigns.
+1. ~~Return response records instead of JPA entities~~ — done; every controller returns records.
+2. **User and template IDs.** The server now assigns IDs and hashes the plain password, but it computes `max(id) + 1`, so two simultaneous creations get the same ID and one fails with a 500. A database sequence (`@GeneratedValue`) fixes it but must start above the existing rows, so it needs a migration. Moving the rules out of `UserController` / `PhishingTemplateController` into services, as `CampaignService` does, can happen at the same time.
 3. **`CampaignOutcome.FAILED`** means "the employee clicked", while `DeliveryStatus.FAILED` means "the email was not sent". Renaming the outcome value (for example to `CLICKED_LINK`) needs an `UPDATE` of existing `campaign_results` rows.
 4. ~~`GET /campaigns/{id}/summary` duplicated the campaign fetch~~ — it now returns real statistics (outcome and delivery counts plus one row per employee) for managers, and the Results screen uses it.
 5. **Schema migrations.** `ddl-auto=update` cannot rename or drop columns. Flyway would make item 3 and future changes repeatable.
