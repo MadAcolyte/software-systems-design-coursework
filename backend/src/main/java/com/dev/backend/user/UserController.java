@@ -32,14 +32,11 @@ public class UserController {
                 .map(UserResponse::from).toList();
     }
 
-    public record DirectoryEntry(Long id, String name, String surname, String email, UserRole role) {}
-
     @GetMapping("/users/directory")
     @PreAuthorize("hasAuthority('CYBERSECURITY_MANAGER')")
-    public List<DirectoryEntry> directory(@AuthenticationPrincipal User actor) {
+    public List<UserSummary> directory(@AuthenticationPrincipal User actor) {
         return users.findAllByOrganization_Id(actor.requireOrganizationId()).stream()
-                .map(user -> new DirectoryEntry(user.getId(), user.getName(), user.getSurname(), user.getEmail(), user.getRole()))
-                .toList();
+                .map(UserSummary::from).toList();
     }
 
     @GetMapping("/users/{id}")
@@ -104,16 +101,11 @@ public class UserController {
         return UserResponse.from(user);
     }
 
-    /** Guards against demoting the organization's last engineer, which would lock out user management. */
     private void applyRoleChange(User user, UserRole newRole) {
         if (newRole == null || newRole == user.getRole()) {
             return;
         }
-        if (user.getRole() == UserRole.CYBERSECURITY_ENGINEER
-                && users.countByOrganization_IdAndRole(user.requireOrganizationId(),
-                        UserRole.CYBERSECURITY_ENGINEER) <= 1) {
-            throw new InvalidInputException("The organization must keep at least one engineer");
-        }
+        requireAnotherEngineer(user);
         user.setRole(newRole);
     }
 
@@ -121,7 +113,20 @@ public class UserController {
     @Transactional
     public UserResponse deleteUser(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
         User user = findUser(id, actor);
+        requireAnotherEngineer(user);
         users.delete(user);
         return UserResponse.from(user);
+    }
+
+    /** Losing the organization's last engineer, by demotion or deletion, would lock out user management. */
+    private void requireAnotherEngineer(User user) {
+        if (user.getRole() != UserRole.CYBERSECURITY_ENGINEER) {
+            return;
+        }
+        long engineers = users.countByOrganization_IdAndRole(user.requireOrganizationId(),
+                UserRole.CYBERSECURITY_ENGINEER);
+        if (engineers <= 1) {
+            throw new InvalidInputException("The organization must keep at least one engineer");
+        }
     }
 }

@@ -76,4 +76,25 @@ class UserUpdateTest {
 
         assertEquals(UserRole.EMPLOYEE, result.role());
     }
+
+    @Test
+    void blocksDeletingTheLastEngineer() {
+        User target = target(UserRole.CYBERSECURITY_ENGINEER);
+        when(users.findByIdAndOrganization_Id(5L, 1L)).thenReturn(Optional.of(target));
+        when(users.countByOrganization_IdAndRole(1L, UserRole.CYBERSECURITY_ENGINEER)).thenReturn(1L);
+
+        assertThrows(InvalidInputException.class, () -> controller.deleteUser(5L, actor));
+        verify(users, never()).delete(any());
+    }
+
+    @Test
+    void deletesAnEngineerWhenOthersRemain() {
+        User target = target(UserRole.CYBERSECURITY_ENGINEER);
+        when(users.findByIdAndOrganization_Id(5L, 1L)).thenReturn(Optional.of(target));
+        when(users.countByOrganization_IdAndRole(1L, UserRole.CYBERSECURITY_ENGINEER)).thenReturn(2L);
+
+        controller.deleteUser(5L, actor);
+
+        verify(users).delete(target);
+    }
 }

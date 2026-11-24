@@ -29,14 +29,14 @@ public class CampaignController {
 
     @PreAuthorize(MANAGER_OR_ANALYST)
     @GetMapping
-    public Iterable<Campaign> getAllCampaigns(@AuthenticationPrincipal User actor) {
-        return campaignService.getAllCampaigns(actor);
+    public List<CampaignResponse> getAllCampaigns(@AuthenticationPrincipal User actor) {
+        return campaignService.getAllCampaigns(actor).stream().map(CampaignResponse::from).toList();
     }
 
     @PreAuthorize(MANAGER_OR_ANALYST)
     @GetMapping("/{id}")
-    public Campaign getCampaignById(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
-        return campaignService.getCampaignById(id, actor);
+    public CampaignResponse getCampaignById(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        return CampaignResponse.from(campaignService.getCampaignById(id, actor));
     }
 
     @PreAuthorize(MANAGER_OR_ANALYST)
@@ -47,21 +47,22 @@ public class CampaignController {
 
     @PreAuthorize(MANAGER)
     @PostMapping
-    public Campaign createCampaign(@RequestBody CampaignConfiguration request, @AuthenticationPrincipal User actor) {
-        return campaignService.createCampaign(request, actor);
+    public CampaignResponse createCampaign(@RequestBody CampaignConfiguration request,
+                                           @AuthenticationPrincipal User actor) {
+        return CampaignResponse.from(campaignService.createCampaign(request, actor));
     }
 
     @PreAuthorize(MANAGER)
     @PutMapping("/{id}")
-    public Campaign updateCampaign(@PathVariable("id") Long id, @RequestBody CampaignConfiguration request,
-                                   @AuthenticationPrincipal User actor) {
-        return campaignService.updateCampaign(id, request, actor);
+    public CampaignResponse updateCampaign(@PathVariable("id") Long id, @RequestBody CampaignConfiguration request,
+                                           @AuthenticationPrincipal User actor) {
+        return CampaignResponse.from(campaignService.updateCampaign(id, request, actor));
     }
 
     @PreAuthorize(MANAGER)
     @DeleteMapping("/{id}")
-    public Campaign deleteCampaign(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
-        return campaignService.deleteCampaign(id, actor);
+    public CampaignResponse deleteCampaign(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        return CampaignResponse.from(campaignService.deleteCampaign(id, actor));
     }
 
     @PreAuthorize(ANALYST)
