@@ -17,7 +17,6 @@ import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -26,9 +25,7 @@ import java.util.Properties;
 
 @Service
 public class GmailSender {
-    private static final String AUTHENTICATED_USER = "me";
     private static final String UTF_8 = "UTF-8";
-    private static final String NO_GMAIL_ACCESS = "Gmail access could not be obtained for this organization";
 
     private final GmailTokenService tokens;
     private final HttpTransport transport;
@@ -56,7 +53,9 @@ public class GmailSender {
             throw new IllegalArgumentException("Organization ID is required");
         }
         Message message = createMessage(email);
-        Gmail gmail = createClient(obtainAccessToken(organizationId));
+        // Nothing has been sent yet, so an access failure means the message was certainly not sent.
+        Gmail gmail = GmailClients.connect(tokens, transport, organizationId, GmailConnectionPurpose.SENDER,
+                MessageNotSentException::new);
 
         Message sent = execute(gmail, message);
         return requireSent(sent);
@@ -121,29 +120,12 @@ public class GmailSender {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(output.toByteArray());
     }
 
-    private String obtainAccessToken(Long organizationId) {
-        // Token errors can contain credentials; never chain them. Nothing has been sent yet.
-        try {
-            return tokens.getAccessToken(organizationId);
-        } catch (ResponseStatusException exception) {
-            // GmailTokenService writes these reasons itself, so they hold no credentials.
-            throw new MessageNotSentException(NO_GMAIL_ACCESS + ": " + exception.getReason());
-        } catch (RuntimeException exception) {
-            // For example, the refresh token cannot be decrypted after the encryption key changed.
-            throw new MessageNotSentException(NO_GMAIL_ACCESS + " (" + exception.getClass().getSimpleName() + ")");
-        }
-    }
-
-    private Gmail createClient(String accessToken) {
-        return GmailClients.create(transport, accessToken);
-    }
-
     // ---- After Gmail is called: failures mean the outcome is unknown ----
 
     private static Message execute(Gmail gmail, Message message) {
         // Provider errors can contain tokens or email content; keep only the status and error reason.
         try {
-            return gmail.users().messages().send(AUTHENTICATED_USER, message).execute();
+            return gmail.users().messages().send(GmailClients.AUTHENTICATED_USER, message).execute();
         } catch (GoogleJsonResponseException exception) {
             throw new DeliveryOutcomeUnknownException("Gmail sending failed (HTTP " + exception.getStatusCode() + ")"
                     + GoogleErrorCodes.suffix(firstErrorReason(exception)) + "; delivery status may be unknown");

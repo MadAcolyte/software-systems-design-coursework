@@ -1,5 +1,6 @@
 package com.dev.backend.training;
 
+import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.organization.Organization;
 import com.dev.backend.user.User;
 import jakarta.persistence.Column;
@@ -60,10 +61,10 @@ public class Training {
 
     public void updateMaterial(String title, String description, String content, String url) {
         if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException("Training title is required");
+            throw new InvalidInputException("Training title is required");
         }
         if ((content == null || content.isBlank()) && (url == null || url.isBlank())) {
-            throw new IllegalArgumentException("Learning content or a material URL is required");
+            throw new InvalidInputException("Learning content or a material URL is required");
         }
         this.title = title;
         this.description = description;

@@ -326,7 +326,7 @@ class CampaignControllerAuthorizationTest {
         campaign.getTemplate().setBodyHtml("<p>Body</p>");
         when(repository.findLockedById(1L)).thenReturn(Optional.of(campaign));
         when(context.getBean(GmailConnectionRepo.class).findByOrganization_IdAndPurpose(1L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.of(
-                new GmailConnection(campaign.getOrganization(), "encrypted", "scope")));
+                new GmailConnection(campaign.getOrganization(), GmailConnectionPurpose.SENDER, "encrypted", "scope")));
         String url = "/campaigns/1/send";
         String body = "{\"sender\":\"sender@example.com\"}";
         mvc.perform(post(url).contentType("application/json").content(body)).andExpect(status().isUnauthorized());

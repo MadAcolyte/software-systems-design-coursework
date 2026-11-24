@@ -53,13 +53,8 @@ public class TrainingManagementService {
     @Transactional
     public TrainingResponse createTraining(User analyst, TrainingRequest request) {
         validateRequest(request);
-        Training training;
-        try {
-            training = new Training(request.title(), request.description(), request.learningContent(),
-                    request.materialUrl(), analyst, Instant.now());
-        } catch (IllegalArgumentException error) {
-            throw new InvalidInputException(error.getMessage());
-        }
+        Training training = new Training(request.title(), request.description(), request.learningContent(),
+                request.materialUrl(), analyst, Instant.now());
         return TrainingResponse.from(trainings.save(training));
     }
 
@@ -94,12 +89,8 @@ public class TrainingManagementService {
             throw new ConflictException("Archived training cannot be edited");
         }
         validateRequest(request);
-        try {
-            training.updateMaterial(request.title(), request.description(), request.learningContent(),
-                    request.materialUrl());
-        } catch (IllegalArgumentException error) {
-            throw new InvalidInputException(error.getMessage());
-        }
+        training.updateMaterial(request.title(), request.description(), request.learningContent(),
+                request.materialUrl());
         return TrainingResponse.from(trainings.save(training));
     }
 

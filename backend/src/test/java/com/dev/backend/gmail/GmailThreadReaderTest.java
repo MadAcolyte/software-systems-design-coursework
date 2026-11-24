@@ -35,7 +35,7 @@ class GmailThreadReaderTest {
                         + "{\"name\":\"Message-ID\",\"value\":\"<rfc-1@mail.gmail.com>\"}],"
                         + "\"body\":{\"data\":\"" + body + "\"}}}]}");
         MockHttpTransport transport = new MockHttpTransport.Builder().setLowLevelHttpResponse(response).build();
-        when(tokens.getAccessToken(1L)).thenReturn("access-secret");
+        when(tokens.getAccessToken(1L, GmailConnectionPurpose.SENDER)).thenReturn("access-secret");
         GmailThreadReader reader = new GmailThreadReader(tokens, transport);
 
         List<IncomingEmail> messages = reader.readThread(1L, "thread-1");
@@ -54,7 +54,7 @@ class GmailThreadReaderTest {
 
     @Test
     void failsWhenGmailReturnsError() {
-        when(tokens.getAccessToken(1L)).thenReturn("access-secret");
+        when(tokens.getAccessToken(1L, GmailConnectionPurpose.SENDER)).thenReturn("access-secret");
         MockHttpTransport transport = new MockHttpTransport.Builder()
                 .setLowLevelHttpResponse(new MockLowLevelHttpResponse().setContentType("application/json")
                         .setStatusCode(403).setContent("{\"error\":{}}"))

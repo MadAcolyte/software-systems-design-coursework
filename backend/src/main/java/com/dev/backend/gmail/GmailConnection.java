@@ -34,11 +34,6 @@ public class GmailConnection {
     protected GmailConnection() {
     }
 
-    /** Legacy sender connection. */
-    public GmailConnection(Organization organization, String encryptedRefreshToken, String grantedScopes) {
-        this(organization, GmailConnectionPurpose.SENDER, encryptedRefreshToken, grantedScopes);
-    }
-
     public GmailConnection(Organization organization, GmailConnectionPurpose purpose,
                            String encryptedRefreshToken, String grantedScopes) {
         this.organization = Objects.requireNonNull(organization, "Organization is required");

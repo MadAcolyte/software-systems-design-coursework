@@ -38,13 +38,9 @@ public class GmailTokenService {
     }
 
     /**
-     * Obtains a fresh access token without caching or persisting it; call once per sending batch.
+     * Obtains a fresh access token for one of the organization's mailboxes without caching or persisting it.
      * The caller must first authorize access to the organization. Tokens stay inside the backend.
      */
-    public String getAccessToken(Long organizationId) {
-        return getAccessToken(organizationId, GmailConnectionPurpose.SENDER);
-    }
-
     public String getAccessToken(Long organizationId, GmailConnectionPurpose purpose) {
         if (organizationId == null) {
             throw new IllegalArgumentException("Organization ID is required");

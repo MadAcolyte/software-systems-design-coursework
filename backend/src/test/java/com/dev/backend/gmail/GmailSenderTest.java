@@ -43,7 +43,7 @@ class GmailSenderTest {
 
     @BeforeEach
     void setUp() {
-        when(tokens.getAccessToken(1L)).thenReturn("access-secret");
+        when(tokens.getAccessToken(1L, GmailConnectionPurpose.SENDER)).thenReturn("access-secret");
         sender = new GmailSender(tokens, transport);
     }
 
@@ -69,7 +69,7 @@ class GmailSenderTest {
         assertTrue(email.isMimeType("text/html"));
         assertTrue(email.getContentType().toUpperCase().contains("UTF-8"));
         assertEquals(html.replace("\r\n", "\n"), ((String) email.getContent()).replace("\r\n", "\n"));
-        verify(tokens).getAccessToken(1L);
+        verify(tokens).getAccessToken(1L, GmailConnectionPurpose.SENDER);
         verifyNoMoreInteractions(tokens);
     }
 
@@ -82,7 +82,8 @@ class GmailSenderTest {
         GmailSender replySender = new GmailSender(tokens, replyTransport);
 
         SentMessage sent = replySender.send(1L,
-                VALID_EMAIL.asReplyInThread("thread-123", "<msg-42@mail.gmail.com>"));
+                new OutgoingEmail("sender@example.com", "recipient@example.com", "Subject", "Body",
+                        "thread-123", "<msg-42@mail.gmail.com>"));
 
         assertEquals("reply-id", sent.messageId());
         assertEquals("thread-123", sent.threadId());
@@ -133,7 +134,7 @@ class GmailSenderTest {
 
     @Test
     void tokenFailureMeansMessageWasNotSent() {
-        when(tokens.getAccessToken(1L)).thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "No connection"));
+        when(tokens.getAccessToken(1L, GmailConnectionPurpose.SENDER)).thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "No connection"));
 
         MessageNotSentException error = assertThrows(MessageNotSentException.class,
                 () -> sender.send(1L, VALID_EMAIL));

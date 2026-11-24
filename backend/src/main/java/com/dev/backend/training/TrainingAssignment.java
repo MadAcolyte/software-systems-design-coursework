@@ -1,5 +1,6 @@
 package com.dev.backend.training;
 
+import com.dev.backend.error.ConflictException;
 import com.dev.backend.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -51,7 +52,7 @@ public class TrainingAssignment {
     public void acknowledgeMaterial(Instant time) {
         Objects.requireNonNull(time);
         if (time.isBefore(assignedAt)) {
-            throw new IllegalArgumentException("Acknowledgement precedes assignment");
+            throw new ConflictException("Acknowledgement precedes assignment");
         }
         if (materialAcknowledgedAt == null) {
             materialAcknowledgedAt = time;

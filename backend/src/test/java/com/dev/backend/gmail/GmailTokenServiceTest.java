@@ -37,7 +37,7 @@ class GmailTokenServiceTest {
         properties.setClientSecret("client-secret");
         properties.setTokenEncryptionKey("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=");
         cipher = new GmailTokenCipher(properties);
-        connection = new GmailConnection(new Organization(1L), cipher.encrypt(1L, "refresh-secret"),
+        connection = new GmailConnection(new Organization(1L), GmailConnectionPurpose.SENDER, cipher.encrypt(1L, "refresh-secret"),
                 GmailOAuthService.SEND_SCOPE);
         when(connections.findByOrganization_IdAndPurpose(1L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.of(connection));
         response.setContent("{\"access_token\":\"access-secret\",\"token_type\":\"Bearer\",\"expires_in\":3600}");
@@ -48,7 +48,7 @@ class GmailTokenServiceTest {
     void exchangesOrganizationRefreshTokenWithoutChangingStoredCredentials() throws Exception {
         String encrypted = connection.getEncryptedRefreshToken();
 
-        assertEquals("access-secret", service.getAccessToken(1L));
+        assertEquals("access-secret", service.getAccessToken(1L, GmailConnectionPurpose.SENDER));
 
         MockLowLevelHttpRequest request = transport.getLowLevelHttpRequest();
         assertEquals("https://oauth2.googleapis.com/token", request.getUrl());
@@ -64,15 +64,15 @@ class GmailTokenServiceTest {
 
     @Test
     void obtainsANewAccessTokenOnEachCall() {
-        assertEquals("access-secret", service.getAccessToken(1L));
+        assertEquals("access-secret", service.getAccessToken(1L, GmailConnectionPurpose.SENDER));
         response.setContent("{\"access_token\":\"next-access-secret\",\"token_type\":\"Bearer\"}");
 
-        assertEquals("next-access-secret", service.getAccessToken(1L));
+        assertEquals("next-access-secret", service.getAccessToken(1L, GmailConnectionPurpose.SENDER));
     }
 
     @Test
     void rejectsMissingOrganizationBeforeRepositoryOrGoogleAccess() {
-        assertThrows(IllegalArgumentException.class, () -> service.getAccessToken(null));
+        assertThrows(IllegalArgumentException.class, () -> service.getAccessToken(null, GmailConnectionPurpose.SENDER));
         verifyNoInteractions(connections);
         assertNull(transport.getLowLevelHttpRequest());
     }
@@ -82,7 +82,7 @@ class GmailTokenServiceTest {
         when(connections.findByOrganization_IdAndPurpose(2L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.empty());
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> service.getAccessToken(2L));
+                () -> service.getAccessToken(2L, GmailConnectionPurpose.SENDER));
 
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertNull(transport.getLowLevelHttpRequest());
@@ -93,10 +93,10 @@ class GmailTokenServiceTest {
     @Test
     void rejectsRefreshTokenCopiedFromAnotherOrganizationBeforeCallingGoogle() {
         when(connections.findByOrganization_IdAndPurpose(2L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.of(
-                new GmailConnection(new Organization(2L), connection.getEncryptedRefreshToken(),
+                new GmailConnection(new Organization(2L), GmailConnectionPurpose.SENDER, connection.getEncryptedRefreshToken(),
                         GmailOAuthService.SEND_SCOPE)));
 
-        assertThrows(IllegalStateException.class, () -> service.getAccessToken(2L));
+        assertThrows(IllegalStateException.class, () -> service.getAccessToken(2L, GmailConnectionPurpose.SENDER));
         assertNull(transport.getLowLevelHttpRequest());
     }
 
@@ -106,7 +106,7 @@ class GmailTokenServiceTest {
                 + "\"error_description\":\"refresh-secret client-secret access-secret\"}");
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> service.getAccessToken(1L));
+                () -> service.getAccessToken(1L, GmailConnectionPurpose.SENDER));
 
         assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
         assertEquals("Google access token refresh failed (invalid_grant)", error.getReason());
@@ -126,7 +126,7 @@ class GmailTokenServiceTest {
         service = service(new MockHttpTransport.Builder().setLowLevelHttpRequest(failingRequest).build());
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> service.getAccessToken(1L));
+                () -> service.getAccessToken(1L, GmailConnectionPurpose.SENDER));
 
         assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
         assertEquals("Google access token refresh failed", error.getReason());
@@ -141,7 +141,7 @@ class GmailTokenServiceTest {
         response.setContent(body);
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> service.getAccessToken(1L));
+                () -> service.getAccessToken(1L, GmailConnectionPurpose.SENDER));
 
         assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
         assertNull(error.getCause());

@@ -22,7 +22,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class GmailOAuthService {
@@ -55,11 +57,6 @@ public class GmailOAuthService {
         this.pending = new PendingAuthorizations(clock);
     }
 
-    /** Starts a single-use authorization for the organization's sender mailbox. */
-    public String startAuthorization(User actor) {
-        return startAuthorization(actor, GmailConnectionPurpose.SENDER);
-    }
-
     /** Starts a single-use authorization for the given mailbox purpose of the engineer's organization. */
     public String startAuthorization(User actor, GmailConnectionPurpose purpose) {
         requireEngineer(actor);
@@ -83,12 +80,6 @@ public class GmailOAuthService {
         saveConnection(actor, attempt.organizationId(), attempt.purpose(), tokens);
     }
 
-    /** Removes the organization's sender connection so an engineer can authorize it again. */
-    @Transactional
-    public void disconnect(User actor) {
-        disconnect(actor, GmailConnectionPurpose.SENDER);
-    }
-
     /** Removes the organization's connection for one purpose, so an engineer can authorize it again. */
     @Transactional
     public void disconnect(User actor, GmailConnectionPurpose purpose) {
@@ -101,11 +92,10 @@ public class GmailOAuthService {
     }
 
     /** Reports, per purpose, whether the engineer's organization currently has a Gmail connection. */
-    public java.util.Map<GmailConnectionPurpose, Boolean> connectionStatus(User actor) {
+    public Map<GmailConnectionPurpose, Boolean> connectionStatus(User actor) {
         requireEngineer(actor);
         Long organizationId = actor.getOrganization().getId();
-        java.util.Map<GmailConnectionPurpose, Boolean> status =
-                new java.util.EnumMap<>(GmailConnectionPurpose.class);
+        Map<GmailConnectionPurpose, Boolean> status = new EnumMap<>(GmailConnectionPurpose.class);
         for (GmailConnectionPurpose purpose : GmailConnectionPurpose.values()) {
             status.put(purpose, connections.findByOrganization_IdAndPurpose(organizationId, purpose).isPresent());
         }

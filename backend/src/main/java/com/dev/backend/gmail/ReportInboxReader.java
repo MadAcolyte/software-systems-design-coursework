@@ -10,7 +10,6 @@ import com.google.api.services.gmail.model.ListMessagesResponse;
 import com.google.api.services.gmail.model.Message;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -23,10 +22,8 @@ import java.util.List;
  */
 @Service
 public class ReportInboxReader {
-    private static final String AUTHENTICATED_USER = "me";
     private static final String INBOX_QUERY = "in:inbox";
     private static final long MAX_REPORTS = 25;
-    private static final String NO_GMAIL_ACCESS = "Gmail access could not be obtained for this organization";
 
     private final GmailTokenService tokens;
     private final HttpTransport transport;
@@ -48,7 +45,8 @@ public class ReportInboxReader {
         if (organizationId == null) {
             throw new IllegalArgumentException("Organization ID is required");
         }
-        Gmail gmail = GmailClients.create(transport, obtainAccessToken(organizationId));
+        Gmail gmail = GmailClients.connect(tokens, transport, organizationId, GmailConnectionPurpose.REPORTS,
+                InboxReadException::new);
         List<IncomingEmail> reports = new ArrayList<>();
         for (Message summary : listInbox(gmail)) {
             reports.add(toIncomingEmail(fetch(gmail, summary.getId())));
@@ -56,19 +54,9 @@ public class ReportInboxReader {
         return reports;
     }
 
-    private String obtainAccessToken(Long organizationId) {
-        try {
-            return tokens.getAccessToken(organizationId, GmailConnectionPurpose.REPORTS);
-        } catch (ResponseStatusException exception) {
-            throw new InboxReadException(NO_GMAIL_ACCESS + ": " + exception.getReason());
-        } catch (RuntimeException exception) {
-            throw new InboxReadException(NO_GMAIL_ACCESS + " (" + exception.getClass().getSimpleName() + ")");
-        }
-    }
-
     private static List<Message> listInbox(Gmail gmail) {
         try {
-            ListMessagesResponse response = gmail.users().messages().list(AUTHENTICATED_USER)
+            ListMessagesResponse response = gmail.users().messages().list(GmailClients.AUTHENTICATED_USER)
                     .setQ(INBOX_QUERY).setMaxResults(MAX_REPORTS).execute();
             return response.getMessages() == null ? List.of() : response.getMessages();
         } catch (GoogleJsonResponseException exception) {
@@ -80,7 +68,7 @@ public class ReportInboxReader {
 
     private static Message fetch(Gmail gmail, String messageId) {
         try {
-            return gmail.users().messages().get(AUTHENTICATED_USER, messageId).setFormat("full").execute();
+            return gmail.users().messages().get(GmailClients.AUTHENTICATED_USER, messageId).setFormat("full").execute();
         } catch (GoogleJsonResponseException exception) {
             throw new InboxReadException("Gmail message read failed (HTTP " + exception.getStatusCode() + ")");
         } catch (IOException exception) {

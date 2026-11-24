@@ -67,7 +67,7 @@ class GmailOAuthServiceTest {
 
     @Test
     void buildsGoogleConsentUrlWithOfflineAccessAndPkce() {
-        GenericUrl url = new GenericUrl(service.startAuthorization(engineer));
+        GenericUrl url = new GenericUrl(service.startAuthorization(engineer, GmailConnectionPurpose.SENDER));
 
         assertEquals("accounts.google.com", url.getHost());
         assertEquals("test-client", url.getFirst("client_id"));
@@ -80,12 +80,12 @@ class GmailOAuthServiceTest {
         assertEquals(43, url.getFirst("code_challenge").toString().length());
         assertEquals("http://localhost:8080/gmail/oauth/callback", url.getFirst("redirect_uri"));
         assertFalse(url.build().contains("test-secret"));
-        assertNotEquals(url.getFirst("state"), new GenericUrl(service.startAuthorization(engineer)).getFirst("state"));
+        assertNotEquals(url.getFirst("state"), new GenericUrl(service.startAuthorization(engineer, GmailConnectionPurpose.SENDER)).getFirst("state"));
     }
 
     @Test
     void exchangesCodeWithPkceAndStoresOnlyEncryptedRefreshToken() throws Exception {
-        GenericUrl authorization = new GenericUrl(service.startAuthorization(engineer));
+        GenericUrl authorization = new GenericUrl(service.startAuthorization(engineer, GmailConnectionPurpose.SENDER));
         service.completeAuthorization("one-time-code", authorization.getFirst("state").toString(), null);
 
         ArgumentCaptor<GmailConnection> saved = ArgumentCaptor.forClass(GmailConnection.class);
@@ -111,18 +111,18 @@ class GmailOAuthServiceTest {
 
     @Test
     void engineerDisconnectDeletesExistingConnection() {
-        GmailConnection existing = new GmailConnection(engineer.getOrganization(), "encrypted", SCOPE);
+        GmailConnection existing = new GmailConnection(engineer.getOrganization(), GmailConnectionPurpose.SENDER, "encrypted", SCOPE);
         when(connections.findByOrganization_IdAndPurpose(1L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.of(existing));
 
-        service.disconnect(engineer);
+        service.disconnect(engineer, GmailConnectionPurpose.SENDER);
 
         verify(connections).delete(existing);
     }
 
     @Test
     void disconnectRejectsMissingConnectionAndNonEngineers() {
-        assertStatus(HttpStatus.CONFLICT, () -> service.disconnect(engineer));
-        assertStatus(HttpStatus.FORBIDDEN, () -> service.disconnect(user(UserRole.EMPLOYEE, 1L)));
+        assertStatus(HttpStatus.CONFLICT, () -> service.disconnect(engineer, GmailConnectionPurpose.SENDER));
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.disconnect(user(UserRole.EMPLOYEE, 1L), GmailConnectionPurpose.SENDER));
         verify(connections, never()).delete(any());
     }
 
@@ -166,7 +166,7 @@ class GmailOAuthServiceTest {
     @ParameterizedTest
     @EnumSource(value = UserRole.class, names = "CYBERSECURITY_ENGINEER", mode = EnumSource.Mode.EXCLUDE)
     void onlyOrganizationEngineersCanStartAuthorization(UserRole role) {
-        assertStatus(HttpStatus.FORBIDDEN, () -> service.startAuthorization(user(role, 1L)));
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.startAuthorization(user(role, 1L), GmailConnectionPurpose.SENDER));
         verifyNoInteractions(connections);
     }
 
@@ -184,9 +184,9 @@ class GmailOAuthServiceTest {
 
     @Test
     void rejectsMissingUserAndOrganization() {
-        assertStatus(HttpStatus.FORBIDDEN, () -> service.startAuthorization(null));
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.startAuthorization(null, GmailConnectionPurpose.SENDER));
         assertStatus(HttpStatus.FORBIDDEN, () -> service.startAuthorization(
-                new User(1L, null, null, null, null, null, null, UserRole.CYBERSECURITY_ENGINEER)));
+                new User(1L, null, null, null, null, null, null, UserRole.CYBERSECURITY_ENGINEER), GmailConnectionPurpose.SENDER));
         verifyNoInteractions(connections);
     }
 
@@ -205,11 +205,11 @@ class GmailOAuthServiceTest {
 
     @Test
     void refusesToOverwriteAnExistingConnectionAtStartOrCallback() {
-        GmailConnection existing = new GmailConnection(engineer.getOrganization(), "encrypted", SCOPE);
+        GmailConnection existing = new GmailConnection(engineer.getOrganization(), GmailConnectionPurpose.SENDER, "encrypted", SCOPE);
         String state = state();
         when(connections.findByOrganization_IdAndPurpose(1L, GmailConnectionPurpose.SENDER)).thenReturn(Optional.of(existing));
 
-        assertStatus(HttpStatus.CONFLICT, () -> service.startAuthorization(engineer));
+        assertStatus(HttpStatus.CONFLICT, () -> service.startAuthorization(engineer, GmailConnectionPurpose.SENDER));
         assertStatus(HttpStatus.CONFLICT, () -> service.completeAuthorization("code", state, null));
         assertNull(transport.getLowLevelHttpRequest());
         verify(connections, never()).saveAndFlush(any());
@@ -252,7 +252,7 @@ class GmailOAuthServiceTest {
     }
 
     private String state() {
-        return new GenericUrl(service.startAuthorization(engineer)).getFirst("state").toString();
+        return new GenericUrl(service.startAuthorization(engineer, GmailConnectionPurpose.SENDER)).getFirst("state").toString();
     }
 
     private static ResponseStatusException assertStatus(HttpStatus status, Runnable action) {

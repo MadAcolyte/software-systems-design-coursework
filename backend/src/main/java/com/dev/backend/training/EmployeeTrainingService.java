@@ -47,11 +47,7 @@ public class EmployeeTrainingService {
     @Transactional
     public AssignmentResponse acknowledge(User employee, Long assignmentId) {
         TrainingAssignment assignment = requireAssignment(employee, assignmentId);
-        try {
-            assignment.acknowledgeMaterial(Instant.now());
-        } catch (IllegalArgumentException error) {
-            throw new ConflictException(error.getMessage());
-        }
+        assignment.acknowledgeMaterial(Instant.now());
         assignments.save(assignment);
         return AssignmentResponse.from(assignment);
     }
@@ -109,11 +105,7 @@ public class EmployeeTrainingService {
         if (score == null) {
             throw new InvalidInputException("Score is required");
         }
-        try {
-            return TrainingValidation.requireRatingScore(score);
-        } catch (IllegalArgumentException error) {
-            throw new InvalidInputException(error.getMessage());
-        }
+        return TrainingValidation.requireRatingScore(score);
     }
 
     public enum AssignmentStatus { PENDING, COMPLETED }

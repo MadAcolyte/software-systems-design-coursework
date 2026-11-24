@@ -1,16 +1,18 @@
 package com.dev.backend.training;
 
+import com.dev.backend.error.InvalidInputException;
+
 import java.net.URI;
 import java.net.URISyntaxException;
 
-/** Domain rules shared by the training entities; callers catch IllegalArgumentException at the service edge. */
+/** Input rules shared by the training entities; a broken rule is the caller's invalid input (HTTP 400). */
 final class TrainingValidation {
     private TrainingValidation() {
     }
 
     static int requireRatingScore(int score) {
         if (score < 1 || score > 5) {
-            throw new IllegalArgumentException("Score must be between 1 and 5");
+            throw new InvalidInputException("Score must be between 1 and 5");
         }
         return score;
     }
@@ -30,6 +32,6 @@ final class TrainingValidation {
         } catch (URISyntaxException ignored) {
             // Falls through to the shared error below.
         }
-        throw new IllegalArgumentException(fieldName + " must be a valid HTTP or HTTPS URL");
+        throw new InvalidInputException(fieldName + " must be a valid HTTP or HTTPS URL");
     }
 }

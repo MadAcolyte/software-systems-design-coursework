@@ -12,9 +12,4 @@ public record OutgoingEmail(String sender, String recipient, String subject, Str
     public OutgoingEmail(String sender, String recipient, String subject, String bodyHtml) {
         this(sender, recipient, subject, bodyHtml, null, null);
     }
-
-    /** A reply placed inside an existing Gmail thread. */
-    public OutgoingEmail asReplyInThread(String threadId, String inReplyToMessageId) {
-        return new OutgoingEmail(sender, recipient, subject, bodyHtml, threadId, inReplyToMessageId);
-    }
 }

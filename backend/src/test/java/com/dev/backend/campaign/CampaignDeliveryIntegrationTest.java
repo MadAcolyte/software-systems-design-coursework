@@ -7,6 +7,7 @@ import com.dev.backend.email.SentMessage;
 import com.dev.backend.error.ConflictException;
 import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.gmail.GmailConnection;
+import com.dev.backend.gmail.GmailConnectionPurpose;
 import com.dev.backend.gmail.GmailSender;
 import com.dev.backend.organization.Organization;
 import com.dev.backend.repository.CampaignRepo;
@@ -80,7 +81,7 @@ class CampaignDeliveryIntegrationTest {
             Campaign campaign = new Campaign("Training", template, manager, analyst, List.of(first, second));
             campaign.start(analyst);
             entities.persist(campaign);
-            entities.persist(new GmailConnection(organization, "encrypted", "scope"));
+            entities.persist(new GmailConnection(organization, GmailConnectionPurpose.SENDER, "encrypted", "scope"));
             entities.flush();
             campaignId = campaign.getId();
         });

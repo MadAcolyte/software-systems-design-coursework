@@ -10,7 +10,6 @@ import com.google.api.services.gmail.model.Message;
 import com.google.api.services.gmail.model.Thread;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -23,9 +22,6 @@ import java.util.List;
  */
 @Service
 public class GmailThreadReader {
-    private static final String AUTHENTICATED_USER = "me";
-    private static final String NO_GMAIL_ACCESS = "Gmail access could not be obtained for this organization";
-
     private final GmailTokenService tokens;
     private final HttpTransport transport;
 
@@ -51,25 +47,16 @@ public class GmailThreadReader {
         if (threadId == null || threadId.isBlank()) {
             throw new IllegalArgumentException("Thread ID is required");
         }
-        Gmail gmail = GmailClients.create(transport, obtainAccessToken(organizationId));
+        // Campaign reply threads live in the sender mailbox that sent the original email.
+        Gmail gmail = GmailClients.connect(tokens, transport, organizationId, GmailConnectionPurpose.SENDER,
+                InboxReadException::new);
         return toIncomingEmails(fetch(gmail, threadId));
-    }
-
-    private String obtainAccessToken(Long organizationId) {
-        // GmailTokenService writes its own reasons, so they hold no credentials; never chain them.
-        try {
-            return tokens.getAccessToken(organizationId);
-        } catch (ResponseStatusException exception) {
-            throw new InboxReadException(NO_GMAIL_ACCESS + ": " + exception.getReason());
-        } catch (RuntimeException exception) {
-            throw new InboxReadException(NO_GMAIL_ACCESS + " (" + exception.getClass().getSimpleName() + ")");
-        }
     }
 
     private static Thread fetch(Gmail gmail, String threadId) {
         // Provider errors can contain tokens or email content; keep only the status code.
         try {
-            return gmail.users().threads().get(AUTHENTICATED_USER, threadId).setFormat("full").execute();
+            return gmail.users().threads().get(GmailClients.AUTHENTICATED_USER, threadId).setFormat("full").execute();
         } catch (GoogleJsonResponseException exception) {
             throw new InboxReadException("Gmail thread read failed (HTTP " + exception.getStatusCode() + ")");
         } catch (IOException exception) {
