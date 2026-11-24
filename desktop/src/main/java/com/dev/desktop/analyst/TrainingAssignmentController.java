@@ -1,12 +1,12 @@
 package com.dev.desktop.analyst;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.Constants;
 import com.dev.desktop.analyst.AnalystTrainingApiClient.EmployeeOption;
 import com.dev.desktop.analyst.AnalystTrainingApiClient.TrainingView;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.manager.ManagerDates;
-import com.dev.desktop.manager.ManagerRequest;
 import com.dev.desktop.user.UserRole;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -178,7 +178,7 @@ public class TrainingAssignmentController {
         }
         trainingRoot.setDisable(true);
         message.setText("Working...");
-        ManagerRequest.run("analyst-training", operation, result -> {
+        BackgroundTask.run("analyst-training", operation, result -> {
             trainingRoot.setDisable(false);
             success.accept(result);
         }, text -> {

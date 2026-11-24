@@ -4,6 +4,7 @@ import com.dev.desktop.Constants;
 import com.dev.desktop.auth.AuthenticationException;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.http.LoopbackServer;
+import com.dev.desktop.http.ApiException;
 import com.dev.desktop.manager.ManagerApiClient.*;
 import com.dev.desktop.user.UserRole;
 import com.fasterxml.jackson.databind.ObjectMapper;

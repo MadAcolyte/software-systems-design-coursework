@@ -1,9 +1,9 @@
 package com.dev.desktop.analyst;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.Theme;
 import com.dev.desktop.analyst.AnalystTrainingApiClient.TrainingView;
 import com.dev.desktop.auth.LoginSession;
-import com.dev.desktop.manager.ManagerRequest;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -88,7 +88,7 @@ public class TrainingEditorController {
         }
         saving.set(true);
         editorMessage.setText("Creating training...");
-        ManagerRequest.run("training-create",
+        BackgroundTask.run("training-create",
                 () -> api.createTraining(session, title, description, content, materialUrl),
                 saved -> {
                     saving.set(false);

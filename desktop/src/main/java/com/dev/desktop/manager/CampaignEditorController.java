@@ -1,5 +1,6 @@
 package com.dev.desktop.manager;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.Theme;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.manager.ManagerApiClient.Campaign;
@@ -125,7 +126,7 @@ public class CampaignEditorController {
         List<Person> targets = List.copyOf(selected);
         saving.set(true);
         editorMessage.setText("Saving campaign...");
-        ManagerRequest.run("campaign-save", () -> api.save(session, campaignId, name, template, analyst, targets),
+        BackgroundTask.run("campaign-save", () -> api.save(session, campaignId, name, template, analyst, targets),
                 saved -> {
                     saving.set(false);
                     onSaved.accept(saved);

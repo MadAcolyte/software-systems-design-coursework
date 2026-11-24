@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.Theme;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.user.UserRole;
@@ -135,7 +136,7 @@ public class UserEditorController {
     private void runSave(Dialog<Void> dialog, Runnable onSaved, java.util.concurrent.Callable<?> operation) {
         saving.set(true);
         editorMessage.setText("Saving...");
-        EngineerRequest.run("engineer-user-save", operation, saved -> {
+        BackgroundTask.run("engineer-user-save", operation, saved -> {
             saving.set(false);
             onSaved.run();
             dialog.close();

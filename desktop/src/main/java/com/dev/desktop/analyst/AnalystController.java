@@ -1,12 +1,12 @@
 package com.dev.desktop.analyst;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.Theme;
 import com.dev.desktop.analyst.AnalystApiClient.Delivery;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.manager.ManagerApiClient.Campaign;
 import com.dev.desktop.manager.ManagerDates;
-import com.dev.desktop.manager.ManagerRequest;
 import com.dev.desktop.user.UserRole;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
@@ -144,7 +144,7 @@ public class AnalystController {
         if (campaign == null) {
             return;
         }
-        ManagerRequest.run("analyst-deliveries", () -> api.deliveries(session, campaign.id()), deliveries -> {
+        BackgroundTask.run("analyst-deliveries", () -> api.deliveries(session, campaign.id()), deliveries -> {
             if (isSelected(campaign)) {
                 deliveriesTable.getItems().setAll(deliveries);
             }
@@ -218,7 +218,7 @@ public class AnalystController {
         }
         analystRoot.setDisable(true);
         message.setText("Working...");
-        ManagerRequest.run("analyst-api", operation, result -> {
+        BackgroundTask.run("analyst-api", operation, result -> {
             analystRoot.setDisable(false);
             success.accept(result);
         }, text -> {

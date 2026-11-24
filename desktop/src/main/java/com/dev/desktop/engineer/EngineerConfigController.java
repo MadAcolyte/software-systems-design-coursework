@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.Theme;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
@@ -189,7 +190,7 @@ public class EngineerConfigController {
         }
         configRoot.setDisable(true);
         message.setText("Working...");
-        EngineerRequest.run("engineer-config", operation, result -> {
+        BackgroundTask.run("engineer-config", operation, result -> {
             configRoot.setDisable(false);
             success.accept(result);
         }, text -> {

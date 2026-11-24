@@ -1,5 +1,6 @@
 package com.dev.desktop.manager;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.manager.CampaignSummary.DeliveryStatus;
 import com.dev.desktop.manager.CampaignSummary.Outcome;
@@ -74,7 +75,7 @@ public class ManagerResultsController {
         Campaign selected = campaignFilterComboBox.getValue();
         resultsRoot.setDisable(true);
         messageLabel.setText("Loading campaigns...");
-        ManagerRequest.run("manager-results", () -> api.campaigns(session), campaigns -> {
+        BackgroundTask.run("manager-results", () -> api.campaigns(session), campaigns -> {
             messageLabel.setText(campaigns.isEmpty() ? "No campaigns available." : "");
             campaignFilterComboBox.getItems().setAll(campaigns);
             campaignFilterComboBox.setValue(selected == null ? null : campaigns.stream()
@@ -97,7 +98,7 @@ public class ManagerResultsController {
                 + "\nCreated: " + ManagerDates.format(campaign.createdAt())
                 + "\nCompleted: " + ManagerDates.format(campaign.completedAt()));
         messageLabel.setText("Loading results...");
-        ManagerRequest.run("manager-summary", () -> api.summary(session, campaign.id()), summary -> {
+        BackgroundTask.run("manager-summary", () -> api.summary(session, campaign.id()), summary -> {
             if (isSelected(campaign)) {
                 showStatistics(summary);
                 messageLabel.setText("");

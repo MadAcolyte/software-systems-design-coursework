@@ -1,5 +1,6 @@
 package com.dev.desktop.manager;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.Theme;
 import com.dev.desktop.Constants;
 import com.dev.desktop.auth.AuthenticatedUser;
@@ -192,7 +193,7 @@ public class ManagerController {
         }
         managerRoot.setDisable(true);
         message.setText("Working...");
-        ManagerRequest.run("manager-api", operation, result -> {
+        BackgroundTask.run("manager-api", operation, result -> {
             managerRoot.setDisable(false);
             success.accept(result);
         }, text -> {

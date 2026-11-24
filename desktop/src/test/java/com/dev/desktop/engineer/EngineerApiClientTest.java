@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.http.ApiException;
 import com.dev.desktop.Constants;
 import com.dev.desktop.auth.AuthenticationException;
 import com.dev.desktop.auth.LoginSession;
@@ -168,12 +169,12 @@ class EngineerApiClientTest {
     void mapsHttpErrorsToSafeMessages() {
         status = 409;
         response = "{\"error\":\"User ID unavailable\"}";
-        EngineerApiClient.ApiException conflict = assertThrows(EngineerApiClient.ApiException.class,
+        ApiException conflict = assertThrows(ApiException.class,
                 () -> api.createUser(session, "A", "B", "a@b.c", "pw", UserRole.EMPLOYEE));
         assertFalse(conflict.getMessage().contains("User ID unavailable"));
 
         status = 403;
-        assertThrows(EngineerApiClient.ApiException.class, () -> api.users(session));
+        assertThrows(ApiException.class, () -> api.users(session));
 
         status = 401;
         assertThrows(AuthenticationException.class, () -> api.users(session));

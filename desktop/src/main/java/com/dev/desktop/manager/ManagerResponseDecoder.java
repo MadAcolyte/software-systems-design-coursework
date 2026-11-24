@@ -1,12 +1,11 @@
 package com.dev.desktop.manager;
 
 import com.dev.desktop.Constants;
+import com.dev.desktop.http.ApiException;
 import com.dev.desktop.manager.CampaignSummary.*;
 import com.dev.desktop.manager.ManagerApiClient.*;
 import com.dev.desktop.user.UserRole;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -14,6 +13,8 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+
+import static com.dev.desktop.http.JsonFields.requireArray;
 
 /** Campaign JSON decoding shared by the manager and analyst API clients. */
 public final class ManagerResponseDecoder {
@@ -31,20 +32,6 @@ public final class ManagerResponseDecoder {
     private static final String JSON_OUTCOME = "outcome";
     private static final String JSON_SENT_AT = "sentAt";
     private static final String INVALID_MANAGER_RESPONSE = "The server returned invalid manager data.";
-
-    private final ObjectMapper mapper = new ObjectMapper();
-
-    public JsonNode readJson(String body) throws ApiException {
-        try {
-            JsonNode node = mapper.readTree(body);
-            if (node == null || node.isNull()) {
-                throw invalidResponse();
-            }
-            return node;
-        } catch (JsonProcessingException exception) {
-            throw invalidResponse();
-        }
-    }
 
     public Campaign readCampaign(JsonNode node) throws ApiException {
         try {
@@ -120,13 +107,6 @@ public final class ManagerResponseDecoder {
     private Instant optionalInstant(JsonNode node, String key) {
         JsonNode value = node.path(key);
         return value.isNull() || value.isMissingNode() ? null : Instant.parse(value.asText());
-    }
-
-    public JsonNode requireArray(JsonNode node) throws ApiException {
-        if (!node.isArray()) {
-            throw invalidResponse();
-        }
-        return node;
     }
 
     private long requiredId(JsonNode node) throws ApiException {

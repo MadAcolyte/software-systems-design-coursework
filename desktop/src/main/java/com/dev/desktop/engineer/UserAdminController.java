@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.Theme;
 import com.dev.desktop.Constants;
 import com.dev.desktop.auth.AuthenticatedUser;
@@ -181,7 +182,7 @@ public class UserAdminController {
         }
         usersRoot.setDisable(true);
         message.setText("Working...");
-        EngineerRequest.run("engineer-users", operation, result -> {
+        BackgroundTask.run("engineer-users", operation, result -> {
             usersRoot.setDisable(false);
             success.accept(result);
         }, text -> {

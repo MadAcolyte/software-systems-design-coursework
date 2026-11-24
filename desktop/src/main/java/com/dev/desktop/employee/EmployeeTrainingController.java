@@ -1,5 +1,6 @@
 package com.dev.desktop.employee;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.employee.EmployeeApiClient.TrainingAssignmentView;
 import com.dev.desktop.employee.EmployeeApiClient.TrainingRatingView;
 import com.dev.desktop.auth.AuthenticatedUser;
@@ -254,7 +255,7 @@ public class EmployeeTrainingController {
         }
         employeeRoot.setDisable(true);
         message.setText("Working...");
-        EmployeeRequest.run("employee-api", operation, result -> {
+        BackgroundTask.run("employee-api", operation, result -> {
             employeeRoot.setDisable(false);
             success.accept(result);
         }, text -> {

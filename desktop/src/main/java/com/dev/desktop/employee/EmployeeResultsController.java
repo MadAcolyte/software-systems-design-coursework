@@ -1,5 +1,6 @@
 package com.dev.desktop.employee;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.employee.EmployeeApiClient.SimulationResultView;
@@ -60,7 +61,7 @@ public class EmployeeResultsController {
         }
         resultsRoot.setDisable(true);
         message.setText("Working...");
-        EmployeeRequest.run("employee-results", () -> api.results(session), results -> {
+        BackgroundTask.run("employee-results", () -> api.results(session), results -> {
             resultsRoot.setDisable(false);
             resultsTable.getItems().setAll(results);
             resultCount.setText(results.size() + " simulation results");

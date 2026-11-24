@@ -6,7 +6,7 @@ import com.dev.desktop.auth.AuthenticationException;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.http.LoopbackServer;
 import com.dev.desktop.manager.CampaignSummary.DeliveryStatus;
-import com.dev.desktop.manager.ManagerApiClient.ApiException;
+import com.dev.desktop.http.ApiException;
 import com.dev.desktop.manager.ManagerApiClient.Campaign;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;

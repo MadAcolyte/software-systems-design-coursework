@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.Theme;
 import com.dev.desktop.Constants;
 import com.dev.desktop.auth.AuthenticatedUser;
@@ -183,7 +184,7 @@ public class TemplateAdminController {
         }
         templatesRoot.setDisable(true);
         message.setText("Working...");
-        EngineerRequest.run("engineer-templates", operation, result -> {
+        BackgroundTask.run("engineer-templates", operation, result -> {
             templatesRoot.setDisable(false);
             success.accept(result);
         }, text -> {

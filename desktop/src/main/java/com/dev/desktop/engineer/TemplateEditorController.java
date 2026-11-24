@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.BackgroundTask;
 import com.dev.desktop.Theme;
 import com.dev.desktop.auth.LoginSession;
 import javafx.application.Platform;
@@ -130,7 +131,7 @@ public class TemplateEditorController {
                 bodyHtml, landingField.getText().trim(), difficulty);
         saving.set(true);
         editorMessage.setText("Saving...");
-        EngineerRequest.run("engineer-template-save",
+        BackgroundTask.run("engineer-template-save",
                 () -> templateId == null ? api.createTemplate(session, template) : api.updateTemplate(session, template),
                 saved -> {
                     saving.set(false);
