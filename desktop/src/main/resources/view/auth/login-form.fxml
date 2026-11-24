@@ -8,7 +8,8 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.dev.desktop.auth.LoginFormController" spacing="10" prefWidth="380">
+      fx:controller="com.dev.desktop.auth.LoginFormController" spacing="10" prefWidth="380"
+      styleClass="login-pane">
     <padding>
         <Insets top="24" right="24" bottom="24" left="24"/>
     </padding>
@@ -18,5 +19,5 @@
     <PasswordField fx:id="passwordField" promptText="Enter password" accessibleText="Password"
                    onAction="#login"/>
     <Button fx:id="loginButton" text="Log in" defaultButton="true" onAction="#login"/>
-    <Label fx:id="messageLabel" wrapText="true" minHeight="48" maxWidth="Infinity"/>
+    <Label fx:id="messageLabel" styleClass="status-message" wrapText="true" minHeight="48" maxWidth="Infinity"/>
 </VBox>

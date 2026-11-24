@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.Theme;
 import com.dev.desktop.Constants;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
@@ -137,6 +138,7 @@ public class UserAdminController {
                 "Delete user \"" + selected.fullName() + "\" (" + selected.email() + ")?",
                 ButtonType.CANCEL, ButtonType.OK);
         confirmation.initOwner(usersRoot.getScene().getWindow());
+        Theme.applyTo(confirmation);
         confirmation.setHeaderText("Delete user");
         if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
             return;

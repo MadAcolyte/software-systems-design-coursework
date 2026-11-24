@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.Theme;
 import com.dev.desktop.auth.LoginSession;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
@@ -61,6 +62,7 @@ public class TemplateEditorController {
     public void show(Window owner, Runnable onSaved) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(owner);
+        Theme.applyTo(dialog);
         dialog.initModality(Modality.WINDOW_MODAL);
         dialog.setTitle(templateId == null ? "Create template" : "Update template");
         dialog.setResizable(true);

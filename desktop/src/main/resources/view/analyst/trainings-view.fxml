@@ -5,15 +5,15 @@
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.dev.desktop.analyst.TrainingAssignmentController" fx:id="trainingRoot"
       spacing="14" prefWidth="1040" prefHeight="680" minWidth="0" minHeight="0"
-      style="-fx-background-color: white;">
+      styleClass="page">
     <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
     <HBox alignment="CENTER_LEFT" spacing="10">
         <VBox spacing="4" HBox.hgrow="ALWAYS">
-            <Label text="Assign Trainings" style="-fx-font-size: 22; -fx-font-weight: bold;"/>
+            <Label text="Assign Trainings" styleClass="page-title"/>
             <Label text="Create trainings and assign them to employees in your organization." wrapText="true"
-                   style="-fx-text-fill: #64748b;"/>
+                   styleClass="page-subtitle"/>
         </VBox>
-        <Button text="Create training" onAction="#createTraining" style="-fx-font-weight: bold;"/>
+        <Button text="Create training" onAction="#createTraining" styleClass="button-primary"/>
     </HBox>
     <HBox spacing="10" alignment="CENTER_LEFT">
         <TextField fx:id="trainingSearch" promptText="Search trainings by title" HBox.hgrow="ALWAYS"/>
@@ -21,7 +21,7 @@
     </HBox>
     <HBox spacing="14" VBox.vgrow="ALWAYS">
         <VBox spacing="6" prefWidth="460" HBox.hgrow="ALWAYS">
-            <Label fx:id="trainingCount" text="0 trainings"/>
+            <Label fx:id="trainingCount" styleClass="count-label" text="0 trainings"/>
             <TableView fx:id="trainingsTable" minHeight="200" VBox.vgrow="ALWAYS">
                 <placeholder><Label text="No trainings yet. Create one to assign it."/></placeholder>
                 <columns>
@@ -31,14 +31,14 @@
             </TableView>
         </VBox>
         <VBox spacing="8" prefWidth="520" HBox.hgrow="ALWAYS">
-            <Label text="Assign the selected training to employees" style="-fx-font-weight: bold;"/>
+            <Label text="Assign the selected training to employees" styleClass="subsection-title"/>
             <TextField fx:id="employeeSearch" promptText="Search available employees"/>
             <HBox spacing="10" alignment="CENTER" VBox.vgrow="ALWAYS">
                 <VBox spacing="6" HBox.hgrow="ALWAYS">
                     <Label text="Available"/>
                     <ListView fx:id="availableEmployees" prefHeight="220" prefWidth="230" VBox.vgrow="ALWAYS"/>
                 </VBox>
-                <VBox spacing="8" alignment="CENTER">
+                <VBox spacing="8" alignment="CENTER" minWidth="-Infinity">
                     <Button text="Add &gt;" onAction="#addEmployees"/>
                     <Button text="&lt; Remove" onAction="#removeEmployees"/>
                 </VBox>
@@ -48,11 +48,11 @@
                 </VBox>
             </HBox>
             <HBox spacing="10" alignment="CENTER_LEFT">
-                <Label fx:id="selectedCount" text="0 employees selected" HBox.hgrow="ALWAYS"/>
+                <Label fx:id="selectedCount" styleClass="count-label" text="0 employees selected" HBox.hgrow="ALWAYS"/>
                 <Button fx:id="assignButton" text="Assign training" onAction="#assign"
-                        style="-fx-font-weight: bold;"/>
+                        styleClass="button-primary"/>
             </HBox>
         </VBox>
     </HBox>
-    <Label fx:id="message" wrapText="true" style="-fx-text-fill: #64748b;"/>
+    <Label fx:id="message" wrapText="true" styleClass="status-message"/>
 </VBox>

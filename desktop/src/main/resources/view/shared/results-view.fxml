@@ -26,12 +26,12 @@
     minHeight="0"
     prefWidth="1040"
     prefHeight="720"
-    style="-fx-background-color: #f8fafc;"
+    styleClass="page"
     fx:controller="com.dev.desktop.manager.ManagerResultsController">
     <top>
         <VBox
             spacing="12"
-            style="-fx-background-color: white; -fx-border-color: transparent transparent #e2e8f0 transparent;">
+            styleClass="page-header">
             <padding>
                 <Insets top="20" right="20" bottom="18" left="20"/>
             </padding>
@@ -40,11 +40,11 @@
                     <Label
                         fx:id="pageTitleLabel"
                         text="Results and Statistics"
-                        style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0f172a;"/>
+                        styleClass="page-title"/>
                     <Label
                         text="Review campaign outcomes and employee activity."
                         wrapText="true"
-                        style="-fx-text-fill: #64748b;"/>
+                        styleClass="page-subtitle"/>
                 </VBox>
                 <Button fx:id="refreshButton" text="Refresh" onAction="#refresh"/>
             </HBox>
@@ -63,20 +63,19 @@
         <SplitPane
             minWidth="0"
             minHeight="0"
-            style="-fx-background-color: transparent; -fx-padding: 16;">
+            styleClass="results-body">
             <ScrollPane
                 fitToWidth="true"
                 hbarPolicy="AS_NEEDED"
                 minWidth="540"
-                minHeight="0"
-                style="-fx-background-insets: 0; -fx-padding: 0;">
+                minHeight="0">
                 <VBox id="resultsDashboardContainer" spacing="16" minWidth="520">
                     <padding>
                         <Insets right="8" bottom="12"/>
                     </padding>
                     <Label
                         text="Campaign Overview"
-                        style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #0f172a;"/>
+                        styleClass="section-title"/>
                     <TilePane
                         fx:id="statisticsCards"
                         alignment="CENTER"
@@ -88,62 +87,62 @@
                         <VBox
                             alignment="CENTER"
                             spacing="5.0"
-                            style="-fx-background-color: #f8fafc; -fx-background-radius: 7; -fx-border-color: #dbe3ec; -fx-border-radius: 7; -fx-padding: 13;">
+                            styleClass="stat-card">
                             <Label
                                 fx:id="targetedValueLabel"
-                                style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0f172a;"
+                                styleClass="stat-value"
                                 text="-"/>
                             <Label
                                 wrapText="true"
                                 textAlignment="CENTER"
                                 minWidth="0"
-                                style="-fx-font-size: 10px; -fx-text-fill: #64748b;"
+                                styleClass="stat-label"
                                 text="TARGETED"/>
                         </VBox>
                         <VBox
                             alignment="CENTER"
                             spacing="5.0"
-                            style="-fx-background-color: #f8fafc; -fx-background-radius: 7; -fx-border-color: #dbe3ec; -fx-border-radius: 7; -fx-padding: 13;">
+                            styleClass="stat-card">
                             <Label
                                 fx:id="successfulValueLabel"
-                                style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #16a34a;"
+                                styleClass="stat-value, stat-success"
                                 text="-"/>
                             <Label
                                 wrapText="true"
                                 textAlignment="CENTER"
                                 minWidth="0"
                                 minHeight="-Infinity"
-                                style="-fx-font-size: 10px; -fx-text-fill: #64748b;"
+                                styleClass="stat-label"
                                 text="SUCCESSFUL&#10;DETECTIONS"/>
                         </VBox>
                         <VBox
                             alignment="CENTER"
                             spacing="5.0"
-                            style="-fx-background-color: #f8fafc; -fx-background-radius: 7; -fx-border-color: #dbe3ec; -fx-border-radius: 7; -fx-padding: 13;">
+                            styleClass="stat-card">
                             <Label
                                 fx:id="failedValueLabel"
-                                style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #dc2626;"
+                                styleClass="stat-value, stat-danger"
                                 text="-"/>
                             <Label
                                 wrapText="true"
                                 textAlignment="CENTER"
                                 minWidth="0"
-                                style="-fx-font-size: 10px; -fx-text-fill: #64748b;"
+                                styleClass="stat-label"
                                 text="FAILED"/>
                         </VBox>
                         <VBox
                             alignment="CENTER"
                             spacing="5.0"
-                            style="-fx-background-color: #f8fafc; -fx-background-radius: 7; -fx-border-color: #dbe3ec; -fx-border-radius: 7; -fx-padding: 13;">
+                            styleClass="stat-card">
                             <Label
                                 fx:id="noResponseValueLabel"
-                                style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #d97706;"
+                                styleClass="stat-value, stat-warning"
                                 text="-"/>
                             <Label
                                 wrapText="true"
                                 textAlignment="CENTER"
                                 minWidth="0"
-                                style="-fx-font-size: 10px; -fx-text-fill: #64748b;"
+                                styleClass="stat-label"
                                 text="NO RESPONSE"/>
                         </VBox>
                     </TilePane>
@@ -156,18 +155,18 @@
                         <VBox
                             minWidth="240.0"
                             spacing="8.0"
-                            style="-fx-background-color: #f8fafc; -fx-border-color: #dbe3ec; -fx-padding: 12;">
+                            styleClass="card">
                             <Label
-                                style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #0f172a;"
+                                styleClass="card-title"
                                 text="Outcome Distribution"/>
                             <PieChart fx:id="outcomePieChart" animated="false" minHeight="180.0" VBox.vgrow="ALWAYS"/>
                         </VBox>
                         <VBox
                             minWidth="240.0"
                             spacing="8.0"
-                            style="-fx-background-color: #f8fafc; -fx-border-color: #dbe3ec; -fx-padding: 12;">
+                            styleClass="card">
                             <Label
-                                style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #0f172a;"
+                                styleClass="card-title"
                                 text="Delivery and Processing"/>
                             <BarChart
                                 fx:id="activityBarChart"
@@ -184,11 +183,11 @@
                             </BarChart>
                         </VBox>
                     </SplitPane>
-                    <Label fx:id="summaryLabel" wrapText="true" style="-fx-text-fill: #64748b;"/>
+                    <Label fx:id="summaryLabel" wrapText="true" styleClass="hint"/>
                     <VBox spacing="8">
                         <Label
                             text="Detailed Results"
-                            style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0f172a;"/>
+                            styleClass="section-title"/>
                         <TableView fx:id="participantsTable" minHeight="180" prefHeight="220">
                             <columnResizePolicy>
                                 <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
@@ -213,11 +212,11 @@
         </SplitPane>
     </center>
     <bottom>
-        <VBox style="-fx-background-color: white; -fx-border-color: #e2e8f0 transparent transparent transparent;">
+        <VBox styleClass="status-bar">
             <padding>
                 <Insets top="9" right="20" bottom="9" left="20"/>
             </padding>
-            <Label fx:id="messageLabel" wrapText="true" style="-fx-text-fill: #64748b;"/>
+            <Label fx:id="messageLabel" wrapText="true" styleClass="status-message"/>
         </VBox>
     </bottom>
 </BorderPane>

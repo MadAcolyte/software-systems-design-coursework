@@ -7,7 +7,7 @@
       spacing="12" prefWidth="460" minWidth="0">
     <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
     <Label text="Enter the training details. A title and either learning content or a material URL are required."
-           wrapText="true" style="-fx-text-fill: #64748b;"/>
+           wrapText="true" styleClass="page-subtitle"/>
     <VBox fx:id="formFields" spacing="8">
         <Label text="Title *" labelFor="$titleField"/>
         <TextField fx:id="titleField" promptText="Training title"/>
@@ -21,5 +21,5 @@
         <TextField fx:id="materialUrlField" promptText="https://example.com/material"/>
     </VBox>
     <Label fx:id="editorMessage" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"
-           style="-fx-text-fill: #b91c1c;"/>
+           styleClass="error-message"/>
 </VBox>

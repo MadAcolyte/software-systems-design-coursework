@@ -3,6 +3,7 @@ package com.dev.backend.persuasion;
 import com.dev.backend.ai.PersuasionContext;
 import com.dev.backend.ai.ReplyRole;
 import com.dev.backend.campaign.Campaign;
+import com.dev.backend.campaign.CampaignOutcome;
 import com.dev.backend.campaign.CampaignResult;
 import com.dev.backend.conversation.ReplyConversation;
 import com.dev.backend.email.IncomingEmail;
@@ -94,6 +95,30 @@ class PersuasionReplyServiceTest {
         assertTrue(service.recordReplyAndPrepare(RESULT_ID, reply("<in-2>", "still unsure")).isEmpty());
         assertEquals(2, conversation.getTurns().size());
         assertEquals(now, result.getRepliedAt());
+    }
+
+    @Test
+    void recordsTargetButDoesNotAnswerAfterReport() {
+        result.recordReported(sentAt.plusSeconds(60));
+        ReplyConversation conversation = new ReplyConversation(result);
+        when(results.findById(RESULT_ID)).thenReturn(Optional.of(result));
+        when(conversations.findByResult_Id(RESULT_ID)).thenReturn(Optional.of(conversation));
+        when(conversations.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        assertTrue(service.recordReplyAndPrepare(RESULT_ID, reply("<in-1>", "I reported this")).isEmpty());
+        assertEquals(1, conversation.getTurns().size());
+        assertEquals(CampaignOutcome.SUCCESSFUL_DETECTION, result.getOutcome());
+    }
+
+    @Test
+    void doesNotAnswerAfterClick() {
+        result.recordClicked(sentAt.plusSeconds(60));
+        when(results.findById(RESULT_ID)).thenReturn(Optional.of(result));
+        when(conversations.findByResult_Id(RESULT_ID)).thenReturn(Optional.empty());
+        when(conversations.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        assertTrue(service.recordReplyAndPrepare(RESULT_ID, reply("<in-1>", "Done, what next?")).isEmpty());
+        assertEquals(CampaignOutcome.FAILED, result.getOutcome());
     }
 
     @Test

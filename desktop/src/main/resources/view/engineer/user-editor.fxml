@@ -7,7 +7,7 @@
       spacing="12" prefWidth="420" minWidth="0">
     <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
     <Label fx:id="subtitle" text="Enter the account details. The ID is assigned automatically." wrapText="true"
-           style="-fx-text-fill: #64748b;"/>
+           styleClass="page-subtitle"/>
     <VBox fx:id="formFields" spacing="8">
         <Label text="Name" labelFor="$nameField"/>
         <TextField fx:id="nameField" promptText="First name"/>
@@ -23,5 +23,5 @@
         </VBox>
     </VBox>
     <Label fx:id="editorMessage" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"
-           style="-fx-text-fill: #b91c1c;"/>
+           styleClass="error-message"/>
 </VBox>

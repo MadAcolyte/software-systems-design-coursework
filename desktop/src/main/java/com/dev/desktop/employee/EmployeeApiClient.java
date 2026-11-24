@@ -22,6 +22,7 @@ import java.util.Map;
 /** Blocking operations of the signed-in employee. Call outside the JavaFX application thread. */
 public class EmployeeApiClient {
     private static final String ASSIGNMENTS_PATH = "/api/employee/training-assignments";
+    private static final String RESULTS_PATH = "/api/employee/results";
     private static final String RATING_PATH_TEMPLATE = "/api/employee/trainings/%d/rating";
 
     private static final int HTTP_CREATED = 201;
@@ -55,6 +56,19 @@ public class EmployeeApiClient {
             assignments.add(readAssignment(node));
         }
         return List.copyOf(assignments);
+    }
+
+    /** The employee's own simulation results; the backend lists only those whose outcome is settled. */
+    public List<SimulationResultView> results(LoginSession session) throws IOException, InterruptedException {
+        List<SimulationResultView> results = new ArrayList<>();
+        for (JsonNode node : requireArray(request(session, RESULTS_PATH, HttpMethod.GET, null))) {
+            results.add(new SimulationResultView(
+                    node.path("campaignName").asText(""),
+                    instant(node, "sentAt"),
+                    node.path("outcome").asText(""),
+                    instant(node, "decidedAt")));
+        }
+        return List.copyOf(results);
     }
 
     public TrainingAssignmentView acknowledge(LoginSession session, long assignmentId)
@@ -197,6 +211,17 @@ public class EmployeeApiClient {
 
         public boolean hasMaterialUrl() {
             return materialUrl != null && !materialUrl.isBlank();
+        }
+    }
+
+    /** One simulation the employee took part in; outcome is the backend's CampaignOutcome name. */
+    public record SimulationResultView(String campaignName, Instant sentAt, String outcome, Instant decidedAt) {
+        public String outcomeLabel() {
+            return switch (outcome) {
+                case "SUCCESSFUL_DETECTION" -> "Reported - success";
+                case "FAILED" -> "Clicked the link - failed";
+                default -> "No response";
+            };
         }
     }
 

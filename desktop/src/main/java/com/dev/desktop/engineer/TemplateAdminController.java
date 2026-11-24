@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.Theme;
 import com.dev.desktop.Constants;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
@@ -133,6 +134,7 @@ public class TemplateAdminController {
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
                 "Delete template \"" + selected.name() + "\"?", ButtonType.CANCEL, ButtonType.OK);
         confirmation.initOwner(templatesRoot.getScene().getWindow());
+        Theme.applyTo(confirmation);
         confirmation.setHeaderText("Delete template");
         if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
             return;

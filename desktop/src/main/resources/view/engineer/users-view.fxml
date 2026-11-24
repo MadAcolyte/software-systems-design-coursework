@@ -5,16 +5,16 @@
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.dev.desktop.engineer.UserAdminController" fx:id="usersRoot"
       id="engineerUsersRoot" spacing="14" prefWidth="1040" prefHeight="680"
-      minWidth="0" minHeight="0" style="-fx-background-color: white;">
+      minWidth="0" minHeight="0" styleClass="page">
     <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
     <HBox alignment="CENTER_LEFT" spacing="10">
         <VBox spacing="4" HBox.hgrow="ALWAYS">
-            <Label text="User Management" style="-fx-font-size: 22; -fx-font-weight: bold;"/>
+            <Label text="User Management" styleClass="page-title"/>
             <Label text="Create and manage accounts and roles for your organization." wrapText="true"
-                   style="-fx-text-fill: #64748b;"/>
+                   styleClass="page-subtitle"/>
         </VBox>
         <Button fx:id="createButton" text="Create user" onAction="#createUser"
-                style="-fx-font-weight: bold;"/>
+                styleClass="button-primary"/>
     </HBox>
     <HBox spacing="10" alignment="CENTER_LEFT">
         <TextField fx:id="userSearch" promptText="Search by name or email" HBox.hgrow="ALWAYS"/>
@@ -22,9 +22,9 @@
         <Button text="Refresh" onAction="#refresh"/>
     </HBox>
     <HBox spacing="10" alignment="CENTER_LEFT">
-        <Label fx:id="userCount" text="0 users" HBox.hgrow="ALWAYS"/>
+        <Label fx:id="userCount" styleClass="count-label" text="0 users" HBox.hgrow="ALWAYS"/>
         <Button fx:id="editButton" text="Edit" onAction="#editUser"/>
-        <Button fx:id="deleteButton" text="Delete" onAction="#deleteUser"/>
+        <Button styleClass="button-danger" fx:id="deleteButton" text="Delete" onAction="#deleteUser"/>
     </HBox>
     <TableView fx:id="usersTable" prefHeight="440" minHeight="180" VBox.vgrow="ALWAYS">
         <placeholder><Label text="No users match the current filters."/></placeholder>
@@ -34,5 +34,5 @@
             <TableColumn fx:id="roleColumn" text="ROLE" prefWidth="220"/>
         </columns>
     </TableView>
-    <Label fx:id="message" wrapText="true" style="-fx-text-fill: #64748b;"/>
+    <Label fx:id="message" wrapText="true" styleClass="status-message"/>
 </VBox>

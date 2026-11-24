@@ -191,6 +191,19 @@ public class CampaignResult {
         complete(CampaignOutcome.SUCCESSFUL_DETECTION, time);
     }
 
+    /** True once a click or report has decided this participant's outcome; later actions cannot change it. */
+    public boolean hasFinalOutcome() {
+        return state == ParticipantState.COMPLETED;
+    }
+
+    /**
+     * The target may see this result only when showing it cannot spoil a running simulation:
+     * their own outcome is final, or the whole campaign has ended.
+     */
+    public boolean isVisibleToTarget() {
+        return hasFinalOutcome() || campaign.getStatus() == CampaignStatus.COMPLETED;
+    }
+
     /** Pausing stops sending, but participants can still react to delivered messages. */
     private boolean canObserve(Instant time) {
         Objects.requireNonNull(time, "Observation time is required");

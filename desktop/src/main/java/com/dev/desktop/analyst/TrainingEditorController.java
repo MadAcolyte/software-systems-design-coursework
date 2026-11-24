@@ -1,5 +1,6 @@
 package com.dev.desktop.analyst;
 
+import com.dev.desktop.Theme;
 import com.dev.desktop.analyst.AnalystTrainingApiClient.TrainingView;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.manager.ManagerRequest;
@@ -44,6 +45,7 @@ public class TrainingEditorController {
     public void show(Window owner, Consumer<TrainingView> onSaved) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(owner);
+        Theme.applyTo(dialog);
         dialog.initModality(Modality.WINDOW_MODAL);
         dialog.setTitle("New training");
         dialog.setResizable(true);

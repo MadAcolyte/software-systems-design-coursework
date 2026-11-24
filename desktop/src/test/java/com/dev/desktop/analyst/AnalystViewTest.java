@@ -119,7 +119,7 @@ class AnalystViewTest {
     @Test
     void analystStartsAnAssignedDraftAndSeesItsDeliveries() throws Exception {
         fx(() -> {
-            assertTrue(((Label) node("identity")).getText().contains("anna@example.com"));
+            assertTrue(((Label) node("userEmail")).getText().contains("anna@example.com"));
             campaigns().getSelectionModel().selectFirst();
             assertFalse(node("startButton").isDisable());
             assertTrue(node("pauseButton").isDisable());

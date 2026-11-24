@@ -5,6 +5,8 @@ module com.dev.desktop {
     requires java.desktop;
     requires com.fasterxml.jackson.core;
     requires com.fasterxml.jackson.databind;
+    requires com.sun.jna;
+    requires com.sun.jna.platform;
 
     opens com.dev.desktop to javafx.fxml;
     opens com.dev.desktop.auth to javafx.fxml;

@@ -19,6 +19,7 @@ import java.util.Map;
 public class AuthApiClient {
     private static final String LOGIN_PATH = "/auth/login";
     private static final String PROFILE_PATH = "/auth/me";
+    private static final String LOGOUT_PATH = "/auth/logout";
     private static final String ACCESS_TOKEN_PATTERN = "[A-Za-z0-9_-]{43}";
     private static final String JSON_PASSWORD = "password";
     private static final String JSON_ACCESS_TOKEN = "accessToken";
@@ -31,6 +32,7 @@ public class AuthApiClient {
     private static final String LOGIN_FAILED = "The server could not complete login. Please try again.";
     private static final String PROFILE_LOAD_FAILED = "Could not load your profile. Please try again.";
     private static final String INVALID_PROFILE_RESPONSE = "The server returned an invalid profile.";
+    private static final String LOGOUT_FAILED = "The server could not end the session.";
 
     private final ApiHttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -67,6 +69,19 @@ public class AuthApiClient {
             case Constants.HTTP_UNAUTHORIZED -> throw new AuthenticationException(Constants.SESSION_EXPIRED);
             default -> throw new AuthenticationException(PROFILE_LOAD_FAILED);
         };
+    }
+
+    /** Revokes the token on the server; call outside the JavaFX thread. */
+    public void logout(LoginSession session) throws IOException, InterruptedException {
+        HttpResponse<String> response = httpClient.sendAuthenticated(
+                LOGOUT_PATH, HttpMethod.POST, null, session.accessToken());
+
+        // 401 means the token had already expired, which is the state logging out aims for.
+        boolean sessionEnded = response.statusCode() == Constants.HTTP_NO_CONTENT
+                || response.statusCode() == Constants.HTTP_UNAUTHORIZED;
+        if (!sessionEnded) {
+            throw new AuthenticationException(LOGOUT_FAILED);
+        }
     }
 
     private LoginSession readSession(String responseBody) throws AuthenticationException {

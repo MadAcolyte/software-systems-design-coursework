@@ -1,5 +1,6 @@
 package com.dev.desktop.manager;
 
+import com.dev.desktop.Theme;
 import com.dev.desktop.Constants;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
@@ -138,18 +139,6 @@ public class ManagerController {
     }
 
     @FXML
-    private void viewCampaign() {
-        Campaign campaign = selectedCampaign();
-        if (campaign == null) {
-            message.setText("Select a campaign first.");
-        } else if (campaign.editable()) {
-            openEditor(campaign);
-        } else {
-            message.setText("This campaign is read-only. Open Results to view its summary.");
-        }
-    }
-
-    @FXML
     private void deleteCampaign() {
         Campaign campaign = selectedCampaign();
         if (campaign == null || !campaign.deletable()) {
@@ -158,6 +147,7 @@ public class ManagerController {
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
                 "Delete campaign \"" + campaign.name() + "\"?", ButtonType.CANCEL, ButtonType.OK);
         confirmation.initOwner(managerRoot.getScene().getWindow());
+        Theme.applyTo(confirmation);
         confirmation.setHeaderText("Delete campaign");
         if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
             return;

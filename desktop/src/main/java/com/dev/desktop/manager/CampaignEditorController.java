@@ -1,5 +1,6 @@
 package com.dev.desktop.manager;
 
+import com.dev.desktop.Theme;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.manager.ManagerApiClient.Campaign;
 import com.dev.desktop.manager.ManagerApiClient.TemplateOption;
@@ -85,6 +86,7 @@ public class CampaignEditorController {
     public void show(Window owner, Consumer<Campaign> onSaved) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(owner);
+        Theme.applyTo(dialog);
         dialog.initModality(Modality.WINDOW_MODAL);
         dialog.setTitle(campaignId == null ? "New assignment" : "Edit draft");
         dialog.setResizable(true);

@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.Theme;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.user.UserRole;
 import javafx.application.Platform;
@@ -62,6 +63,7 @@ public class UserEditorController {
     public void show(Window owner, Runnable onSaved) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(owner);
+        Theme.applyTo(dialog);
         dialog.initModality(Modality.WINDOW_MODAL);
         dialog.setTitle(userId == null ? "Create user" : "Update user");
         dialog.setResizable(true);

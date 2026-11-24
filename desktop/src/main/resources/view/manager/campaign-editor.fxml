@@ -6,7 +6,8 @@
       fx:controller="com.dev.desktop.manager.CampaignEditorController" fx:id="editorRoot"
       spacing="14" prefWidth="820" minWidth="0">
     <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
-    <Label text="Enter a campaign name, choose a phishing template and assign an analyst." wrapText="true"/>
+    <Label text="Enter a campaign name, choose a phishing template and assign an analyst." wrapText="true"
+           styleClass="page-subtitle"/>
     <ScrollPane fitToWidth="true" prefHeight="390" minHeight="200" VBox.vgrow="ALWAYS">
         <VBox fx:id="formFields" spacing="12">
             <Label text="Campaign name *" labelFor="$nameField"/>
@@ -22,14 +23,14 @@
                 </VBox>
             </HBox>
             <Separator/>
-            <Label text="Employee targets" style="-fx-font-weight: bold;"/>
+            <Label text="Employee targets" styleClass="subsection-title"/>
             <TextField fx:id="employeeSearch" promptText="Search available employees"/>
             <HBox spacing="10" alignment="CENTER">
                 <VBox spacing="6" HBox.hgrow="ALWAYS">
                     <Label text="Available"/>
                     <ListView fx:id="availableEmployees" prefHeight="170" prefWidth="310"/>
                 </VBox>
-                <VBox spacing="8" alignment="CENTER">
+                <VBox spacing="8" alignment="CENTER" minWidth="-Infinity">
                     <Button text="Add &gt;" onAction="#addEmployees"/>
                     <Button text="&lt; Remove" onAction="#removeEmployees"/>
                 </VBox>
@@ -38,8 +39,8 @@
                     <ListView fx:id="selectedEmployees" prefHeight="170" prefWidth="310"/>
                 </VBox>
             </HBox>
-            <Label fx:id="targetCount" text="0 employees selected"/>
+            <Label fx:id="targetCount" styleClass="count-label" text="0 employees selected"/>
         </VBox>
     </ScrollPane>
-    <Label fx:id="editorMessage" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+    <Label fx:id="editorMessage" styleClass="status-message" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
 </VBox>

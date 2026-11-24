@@ -5,17 +5,17 @@
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.dev.desktop.employee.EmployeeTrainingController" fx:id="employeeRoot"
       spacing="14" prefWidth="1040" prefHeight="680" minWidth="0" minHeight="0"
-      style="-fx-background-color: white;">
+      styleClass="page">
     <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
     <HBox alignment="CENTER_LEFT" spacing="10">
         <VBox spacing="4" HBox.hgrow="ALWAYS">
-            <Label text="My Trainings" style="-fx-font-size: 22; -fx-font-weight: bold;"/>
+            <Label text="My Trainings" styleClass="page-title"/>
             <Label text="Review the material assigned to you, mark it complete and rate it." wrapText="true"
-                   style="-fx-text-fill: #64748b;"/>
+                   styleClass="page-subtitle"/>
         </VBox>
         <Button text="Refresh" onAction="#refresh"/>
     </HBox>
-    <Label fx:id="trainingCount" text="0 assigned trainings"/>
+    <Label fx:id="trainingCount" styleClass="count-label" text="0 assigned trainings"/>
     <HBox spacing="14" VBox.vgrow="ALWAYS">
         <TableView fx:id="assignmentsTable" prefWidth="520" minHeight="200" HBox.hgrow="ALWAYS">
             <placeholder><Label text="No trainings are assigned to you yet."/></placeholder>
@@ -27,16 +27,16 @@
             </columns>
         </TableView>
         <VBox spacing="10" prefWidth="440" HBox.hgrow="ALWAYS">
-            <Label fx:id="detailTitle" text="Select a training" style="-fx-font-size: 16; -fx-font-weight: bold;"
+            <Label fx:id="detailTitle" text="Select a training" styleClass="section-title"
                    wrapText="true"/>
             <TextArea fx:id="detailBody" editable="false" wrapText="true" prefHeight="150" VBox.vgrow="ALWAYS"/>
             <HBox spacing="10">
                 <Button fx:id="openMaterialButton" text="Open material" onAction="#openMaterial"/>
                 <Button fx:id="acknowledgeButton" text="Mark complete" onAction="#markComplete"
-                        style="-fx-font-weight: bold;"/>
+                        styleClass="button-primary"/>
             </HBox>
             <Separator/>
-            <Label text="Rate this training" style="-fx-font-weight: bold;"/>
+            <Label text="Rate this training" styleClass="subsection-title"/>
             <VBox fx:id="ratingBox" spacing="8">
                 <HBox spacing="8" alignment="CENTER_LEFT">
                     <Label text="Score (1-5)" labelFor="$scoreBox"/>
@@ -47,10 +47,10 @@
                           promptText="Optional comment about the training"/>
                 <HBox spacing="10">
                     <Button fx:id="saveRatingButton" text="Save rating" onAction="#saveRating"/>
-                    <Button fx:id="deleteRatingButton" text="Delete rating" onAction="#deleteRating"/>
+                    <Button styleClass="button-danger" fx:id="deleteRatingButton" text="Delete rating" onAction="#deleteRating"/>
                 </HBox>
             </VBox>
         </VBox>
     </HBox>
-    <Label fx:id="message" wrapText="true" style="-fx-text-fill: #64748b;"/>
+    <Label fx:id="message" wrapText="true" styleClass="status-message"/>
 </VBox>

@@ -43,6 +43,7 @@ class ManagerViewTest {
     private final List<JsonNode> campaigns = new ArrayList<>();
     private volatile int saveStatus = 200;
     private volatile int saveRequests;
+    private volatile int logoutRequests;
 
     @BeforeAll
     static void startJavaFx() throws Exception {
@@ -65,6 +66,10 @@ class ManagerViewTest {
                     exchange.getRequestHeaders().getFirst("Authorization"))) {
                 status = 401;
                 response = "{}";
+            } else if (path.equals("/auth/logout") && method.equals("POST")) {
+                logoutRequests++;
+                status = 204;
+                response = "";
             } else if (path.equals("/auth/me") && method.equals("GET")) {
                 response = """
                         {"id":1,"name":"Manager","surname":"Test","email":"manager@example.com",
@@ -177,7 +182,7 @@ class ManagerViewTest {
     @Test
     void managerLoginOpensAssignmentsAndSupportsCreatingEditingAndFiltering() throws Exception {
         fx(() -> {
-            assertTrue(((Label) node("identity")).getText().contains("manager@example.com"));
+            assertTrue(((Label) node("userEmail")).getText().contains("manager@example.com"));
             assertEquals(1, table().getItems().size());
             assertNull(stage.getScene().lookup("#editorRoot"));
             button("New assignment").fire();
@@ -263,6 +268,16 @@ class ManagerViewTest {
     }
 
     @Test
+    void logoutRevokesTheTokenAndReturnsToTheLoginForm() throws Exception {
+        fx(() -> {
+            button("Log out").fire();
+            return null;
+        });
+        await(() -> stage.getTitle().endsWith(" - Login") && stage.getScene().lookup("#loginButton") != null);
+        await(() -> logoutRequests == 1);
+    }
+
+    @Test
     void refreshPreservesSelectionAndUpdatesLifecycleActionsAndFilters() throws Exception {
         fx(() -> {
             table().getSelectionModel().selectFirst();
@@ -277,9 +292,6 @@ class ManagerViewTest {
             assertEquals(7, table().getSelectionModel().getSelectedItem().id());
             assertTrue(button("Edit draft").isDisable());
             assertTrue(button("Delete").isDisable());
-            button("View").fire();
-            assertTrue(((Label) node("message")).getText().contains("read-only"));
-            assertNull(editorWindow());
 
             @SuppressWarnings("unchecked")
             ComboBox<String> statuses = (ComboBox<String>) node("statusFilter");

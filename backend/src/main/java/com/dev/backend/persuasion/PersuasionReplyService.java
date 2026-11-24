@@ -47,8 +47,8 @@ public class PersuasionReplyService {
     /**
      * Records the incoming reply and, unless it was already seen or the loop should stop, returns
      * what the worker needs to generate and send the next AI answer.
-     * Returns empty when the message was already processed, had no text, the template has no training
-     * link, or the reply cap has been reached.
+     * Returns empty when the message was already processed, had no text, the participant already has a
+     * final outcome, the template has no training link, or the reply cap has been reached.
      */
     @Transactional
     public Optional<PreparedReply> recordReplyAndPrepare(Long resultId, IncomingEmail inbound) {
@@ -69,7 +69,9 @@ public class PersuasionReplyService {
         String trainingLink = result.getTrackingToken() == null
                 ? null
                 : trackingLinks.linkForToken(result.getTrackingToken());
-        if (isBlank(trainingLink) || !conversation.canReplyAgain(properties.getMaxReplies())) {
+        // A participant who already clicked or reported has a final outcome: keep their message, stop the AI.
+        if (result.hasFinalOutcome() || isBlank(trainingLink)
+                || !conversation.canReplyAgain(properties.getMaxReplies())) {
             conversations.save(conversation);
             return Optional.empty();
         }

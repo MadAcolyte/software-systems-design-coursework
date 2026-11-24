@@ -1,5 +1,6 @@
 package com.dev.desktop.analyst;
 
+import com.dev.desktop.Theme;
 import com.dev.desktop.analyst.AnalystApiClient.Delivery;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
@@ -206,6 +207,7 @@ public class AnalystController {
     private boolean confirm(String header, String question) {
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION, question, ButtonType.CANCEL, ButtonType.OK);
         confirmation.initOwner(analystRoot.getScene().getWindow());
+        Theme.applyTo(confirmation);
         confirmation.setHeaderText(header);
         return confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
     }

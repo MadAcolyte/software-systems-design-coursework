@@ -37,4 +37,8 @@ public interface CampaignResultRepo extends JpaRepository<CampaignResult, Long> 
     List<CampaignResult> findAllByCampaign_StatusAndRecipientEmailIgnoreCase(CampaignStatus status, String recipientEmail);
 
     Optional<CampaignResult> findByTrackingToken(String trackingToken);
+
+    /** Simulations actually delivered to one employee, newest first; campaign eager for the name and status. */
+    @EntityGraph(attributePaths = {"campaign"})
+    List<CampaignResult> findAllByTarget_IdAndSentAtNotNullOrderBySentAtDesc(Long targetId);
 }

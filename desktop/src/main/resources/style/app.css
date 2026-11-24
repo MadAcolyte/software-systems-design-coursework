@@ -1,0 +1,789 @@
+/*
+ * Phishing Simulation - dark "security operations" theme.
+ *
+ * Colour rule: the dark surfaces and the light text dominate. Blue and cyan mark
+ * interaction (buttons, focus, selection). Status colours (success, warning,
+ * danger, info) are used only to communicate a concrete state.
+ */
+
+/* ===================================================================== */
+/* Palette and Modena overrides                                          */
+/* ===================================================================== */
+
+.root {
+    -c-bg: #0B1220;             /* application background */
+    -c-surface: #151F32;        /* sidebar, cards, panels */
+    -c-raised: #1E2B42;         /* inputs, dropdowns, raised elements */
+    -c-border: #26354D;         /* card borders and separators */
+    -c-primary: #3478F6;        /* primary actions, active navigation */
+    -c-primary-hover: #2563EB;
+    -c-accent: #22D3EE;         /* focus, links, indicators */
+    -c-text: #F1F5F9;           /* main text, headings */
+    -c-text-secondary: #94A3B8; /* descriptions, placeholders */
+    -c-text-muted: #64748B;     /* inactive text, metadata */
+    -c-success: #16A34A;
+    -c-warning: #F59E0B;
+    -c-danger: #EF4444;
+    -c-info: #8B5CF6;
+
+    /* Modena derives most built-in control colours from these lookups. */
+    -fx-base: -c-raised;
+    -fx-background: -c-bg;
+    -fx-control-inner-background: -c-raised;
+    -fx-control-inner-background-alt: -c-raised;
+    -fx-accent: -c-primary;
+    -fx-default-button: -c-primary;
+    -fx-focus-color: -c-accent;
+    -fx-faint-focus-color: transparent;
+    -fx-selection-bar: -c-primary;
+    -fx-selection-bar-non-focused: -c-border;
+    -fx-text-base-color: -c-text;
+    -fx-text-background-color: -c-text;
+    -fx-text-inner-color: -c-text;
+    -fx-mark-color: -c-text-secondary;
+    -fx-box-border: -c-border;
+    -fx-text-box-border: -c-border;
+    -fx-outer-border: -c-border;
+
+    -fx-font-family: "Segoe UI", "Inter", "System";
+    -fx-font-size: 13px;
+    -fx-background-color: -c-bg;
+}
+
+/* ===================================================================== */
+/* Typography                                                            */
+/* ===================================================================== */
+
+.label {
+    -fx-text-fill: -c-text;
+}
+
+.page-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.page-subtitle {
+    -fx-text-fill: -c-text-secondary;
+}
+
+.section-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.card-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.subsection-title {
+    -fx-font-weight: bold;
+}
+
+.hint {
+    -fx-text-fill: -c-text-muted;
+    -fx-font-size: 12px;
+}
+
+.count-label {
+    -fx-text-fill: -c-text-secondary;
+    -fx-font-family: "Cascadia Mono", "Consolas", "Monospaced";
+    -fx-font-size: 12px;
+}
+
+.status-message {
+    -fx-text-fill: -c-text-secondary;
+}
+
+.error-message {
+    -fx-text-fill: -c-danger;
+}
+
+.welcome-text {
+    -fx-padding: 24;
+    -fx-font-size: 20px;
+    -fx-text-fill: -c-text-secondary;
+}
+
+/* ===================================================================== */
+/* Layout: pages, shell, cards                                           */
+/* ===================================================================== */
+
+.page {
+    -fx-background-color: -c-bg;
+}
+
+.page-header {
+    -fx-background-color: -c-surface;
+    -fx-border-color: transparent transparent -c-border transparent;
+}
+
+.status-bar {
+    -fx-background-color: -c-surface;
+    -fx-border-color: -c-border transparent transparent transparent;
+}
+
+/* ---- Application header: same colour as the Windows title bar above it ---- */
+
+.app-header {
+    -fx-background-color: -c-surface;
+    -fx-border-color: transparent transparent -c-border transparent;
+}
+
+.brand-icon {
+    -fx-shape: "M12 1 L21 4.5 V11 C21 16.5 17.2 20.8 12 23 C6.8 20.8 3 16.5 3 11 V4.5 Z";
+    -fx-background-color: linear-gradient(to bottom right, #22D3EE, #3478F6);
+    -fx-min-width: 22;
+    -fx-min-height: 24;
+    -fx-max-width: 22;
+    -fx-max-height: 24;
+    -fx-effect: dropshadow(gaussian, rgba(34, 211, 238, 0.45), 10, 0, 0, 0);
+}
+
+.brand-name {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.brand-tagline {
+    -fx-font-size: 11px;
+    -fx-text-fill: -c-accent;
+}
+
+.user-chip {
+    -fx-background-color: -c-raised;
+    -fx-background-radius: 22;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 22;
+    -fx-padding: 4 12 4 4;
+}
+
+.avatar {
+    -fx-background-color: linear-gradient(to bottom right, #3478F6, #2563EB);
+    -fx-background-radius: 18;
+    -fx-min-width: 34;
+    -fx-min-height: 34;
+    -fx-max-width: 34;
+    -fx-max-height: 34;
+    -fx-alignment: center;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.user-name {
+    -fx-font-weight: bold;
+}
+
+.user-email {
+    -fx-font-family: "Cascadia Mono", "Consolas", "Monospaced";
+    -fx-font-size: 11px;
+    -fx-text-fill: -c-text-secondary;
+}
+
+.role-badge {
+    -fx-background-color: rgba(34, 211, 238, 0.12);
+    -fx-background-radius: 6;
+    -fx-border-color: rgba(34, 211, 238, 0.45);
+    -fx-border-radius: 6;
+    -fx-padding: 3 8;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-accent;
+}
+
+.sidebar {
+    -fx-background-color: -c-surface;
+    -fx-border-color: transparent -c-border transparent transparent;
+}
+
+.card {
+    -fx-background-color: -c-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 10;
+    -fx-padding: 16;
+}
+
+.stat-card {
+    -fx-background-color: -c-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 10;
+    -fx-padding: 13;
+}
+
+.stat-value {
+    -fx-font-family: "Cascadia Mono", "Consolas", "Monospaced";
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+}
+
+.stat-success {
+    -fx-text-fill: -c-success;
+}
+
+.stat-danger {
+    -fx-text-fill: -c-danger;
+}
+
+.stat-warning {
+    -fx-text-fill: -c-warning;
+}
+
+.stat-label {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-text-muted;
+}
+
+/* ===================================================================== */
+/* Buttons                                                               */
+/* ===================================================================== */
+
+.button,
+.toggle-button {
+    -fx-background-color: -c-raised;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 8;
+    -fx-text-fill: -c-text;
+    -fx-padding: 7 14;
+    -fx-cursor: hand;
+}
+
+.button:hover,
+.toggle-button:hover {
+    -fx-background-color: -c-border;
+    -fx-border-color: -c-text-muted;
+}
+
+.button:pressed,
+.toggle-button:pressed {
+    -fx-background-color: -c-surface;
+}
+
+.button:focused,
+.toggle-button:focused {
+    -fx-border-color: -c-accent;
+}
+
+.button:disabled,
+.toggle-button:disabled {
+    -fx-opacity: 0.45;
+}
+
+.toggle-button:selected {
+    -fx-text-fill: -c-accent;
+    -fx-border-color: -c-accent;
+}
+
+/* Default buttons (Log in, dialog confirm) are primary actions too. */
+.button:default,
+.button-primary {
+    -fx-background-color: -c-primary;
+    -fx-border-color: -c-primary;
+    -fx-text-fill: -c-text;
+    -fx-font-weight: bold;
+    -fx-effect: dropshadow(gaussian, rgba(52, 120, 246, 0.35), 12, 0, 0, 2);
+}
+
+.button:default:hover,
+.button-primary:hover {
+    -fx-background-color: -c-primary-hover;
+    -fx-border-color: -c-primary-hover;
+}
+
+.button:default:focused,
+.button-primary:focused {
+    -fx-border-color: -c-accent;
+}
+
+.button-danger {
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(239, 68, 68, 0.45);
+    -fx-text-fill: -c-danger;
+}
+
+.button-danger:hover {
+    -fx-background-color: rgba(239, 68, 68, 0.12);
+    -fx-border-color: -c-danger;
+}
+
+/* Hamburger toggle in the header: declared after .toggle-button so these rules win. */
+.menu-toggle {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 9;
+}
+
+.menu-toggle:hover {
+    -fx-background-color: -c-raised;
+    -fx-border-color: transparent;
+}
+
+.menu-toggle:selected,
+.menu-toggle:focused {
+    -fx-border-color: transparent;
+}
+
+.menu-toggle:focus-visible {
+    -fx-border-color: -c-accent;
+}
+
+.menu-icon {
+    -fx-shape: "M0 0 H18 V2 H0 Z M0 6 H18 V8 H0 Z M0 12 H18 V14 H0 Z";
+    -fx-background-color: -c-text-secondary;
+    -fx-min-width: 18;
+    -fx-min-height: 14;
+    -fx-max-width: 18;
+    -fx-max-height: 14;
+}
+
+.menu-toggle:hover .menu-icon,
+.menu-toggle:selected .menu-icon {
+    -fx-background-color: -c-accent;
+}
+
+/* Sidebar navigation: declared after .button so these rules win. */
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-alignment: center-left;
+    -fx-text-fill: -c-text-secondary;
+    -fx-padding: 9 12;
+}
+
+.nav-button:hover {
+    -fx-background-color: -c-raised;
+    -fx-border-color: transparent;
+    -fx-text-fill: -c-text;
+}
+
+.nav-button:focused {
+    -fx-border-color: transparent;
+    -fx-text-fill: -c-text;
+}
+
+/* Cyan indicator strip on the left of the active screen's entry. The opaque middle
+   layer keeps the translucent blue tint from mixing with the cyan strip. */
+.nav-button:active {
+    -fx-background-color: -c-accent, -c-surface, rgba(52, 120, 246, 0.22);
+    -fx-background-insets: 0, 0 0 0 3, 0 0 0 3;
+    -fx-background-radius: 8, 0 8 8 0, 0 8 8 0;
+    -fx-text-fill: -c-text;
+    -fx-font-weight: bold;
+}
+
+/* ===================================================================== */
+/* Text inputs, combo boxes, spinners                                    */
+/* ===================================================================== */
+
+.text-input,
+.combo-box-base,
+.spinner {
+    -fx-background-color: -c-raised;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 8;
+    -fx-text-fill: -c-text;
+    -fx-prompt-text-fill: -c-text-secondary;
+    -fx-highlight-fill: -c-primary;
+    -fx-highlight-text-fill: -c-text;
+}
+
+.text-field {
+    -fx-padding: 7 10;
+}
+
+.text-input:hover,
+.combo-box-base:hover,
+.spinner:hover {
+    -fx-border-color: -c-text-muted;
+}
+
+.text-input:focused,
+.combo-box-base:focused,
+.spinner:focus-within {
+    -fx-border-color: -c-accent;
+    -fx-effect: dropshadow(gaussian, rgba(34, 211, 238, 0.25), 8, 0, 0, 0);
+}
+
+.text-input:readonly {
+    -fx-background-color: -c-surface;
+}
+
+.text-area {
+    -fx-padding: 0;
+}
+
+.text-area .content {
+    -fx-background-color: transparent;
+    -fx-padding: 6 8;
+}
+
+/* The spinner draws the frame; its inner editor stays flat. */
+.spinner .text-field,
+.spinner .text-field:hover,
+.spinner .text-field:focused {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-effect: null;
+}
+
+.spinner .increment-arrow-button,
+.spinner .decrement-arrow-button {
+    -fx-background-color: transparent;
+}
+
+.spinner .increment-arrow-button:hover,
+.spinner .decrement-arrow-button:hover {
+    -fx-background-color: -c-border;
+}
+
+.spinner .increment-arrow,
+.spinner .decrement-arrow,
+.combo-box-base .arrow {
+    -fx-background-color: -c-text-secondary;
+}
+
+.combo-box-base .arrow-button {
+    -fx-background-color: transparent;
+}
+
+.combo-box .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -c-text;
+    -fx-padding: 6 10;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: -c-raised;
+    -fx-background-radius: 8;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 8;
+    -fx-padding: 4;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 14, 0, 0, 4);
+}
+
+.combo-box-popup .list-view .list-cell {
+    -fx-background-radius: 6;
+}
+
+.combo-box-popup .list-view .list-cell:filled:hover {
+    -fx-background-color: -c-border;
+}
+
+.combo-box-popup .list-view .list-cell:filled:selected {
+    -fx-background-color: -c-primary;
+}
+
+/* ===================================================================== */
+/* Lists and tables                                                      */
+/* ===================================================================== */
+
+.list-view {
+    -fx-background-color: -c-surface;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 8;
+    -fx-padding: 4;
+}
+
+.list-view:focused {
+    -fx-border-color: -c-accent;
+}
+
+.list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -c-text;
+    -fx-padding: 7 10;
+}
+
+.list-cell:filled:hover {
+    -fx-background-color: -c-raised;
+}
+
+.list-cell:filled:selected {
+    -fx-background-color: rgba(52, 120, 246, 0.25);
+    -fx-text-fill: -c-text;
+}
+
+.table-view {
+    -fx-background-color: -c-surface;
+    -fx-background-insets: 0;
+    -fx-background-radius: 10;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 10;
+    -fx-padding: 0;
+    -fx-table-cell-border-color: transparent;
+}
+
+.table-view:focused {
+    -fx-background-color: -c-surface;
+    -fx-border-color: -c-border;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: -c-raised;
+    -fx-background-radius: 10 10 0 0;
+}
+
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -c-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-size: 36;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: -c-text-secondary;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-alignment: center-left;
+    -fx-padding: 0 10;
+}
+
+.table-view .corner {
+    -fx-background-color: -c-raised;
+}
+
+.table-view .placeholder .label {
+    -fx-text-fill: -c-text-muted;
+}
+
+.table-row-cell {
+    -fx-background-color: -c-surface;
+    -fx-border-color: transparent transparent -c-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-cell-size: 36;
+}
+
+.table-row-cell:empty {
+    -fx-border-color: transparent;
+}
+
+.table-row-cell:filled:hover {
+    -fx-background-color: -c-raised;
+}
+
+/* Selected row: blue tint with a cyan indicator strip on the left. */
+.table-row-cell:filled:selected {
+    -fx-background-color: -c-accent, -c-surface, rgba(52, 120, 246, 0.22);
+    -fx-background-insets: 0, 0 0 0 3, 0 0 0 3;
+}
+
+.table-cell {
+    -fx-text-fill: -c-text;
+    -fx-padding: 0 10;
+    -fx-alignment: center-left;
+    -fx-border-color: transparent;
+}
+
+.table-row-cell:selected .table-cell {
+    -fx-text-fill: -c-text;
+}
+
+/* ===================================================================== */
+/* Scrolling, separators, split panes                                    */
+/* ===================================================================== */
+
+.scroll-pane,
+.scroll-pane:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.scroll-pane > .viewport,
+.scroll-pane .corner {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: -c-border;
+    -fx-background-insets: 2;
+    -fx-background-radius: 8;
+}
+
+.scroll-bar .thumb:hover,
+.scroll-bar .thumb:pressed {
+    -fx-background-color: -c-text-muted;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-background-color: -c-text-muted;
+}
+
+.separator .line {
+    -fx-border-color: -c-border;
+    -fx-border-width: 1 0 0 0;
+}
+
+.split-pane {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.split-pane.results-body {
+    -fx-padding: 16;
+}
+
+.split-pane > .split-pane-divider {
+    -fx-background-color: transparent;
+    -fx-padding: 0 5;
+}
+
+/* ===================================================================== */
+/* Charts                                                                */
+/* ===================================================================== */
+
+.chart-plot-background {
+    -fx-background-color: transparent;
+}
+
+.chart-vertical-grid-lines,
+.chart-horizontal-grid-lines {
+    -fx-stroke: -c-border;
+}
+
+.chart-alternative-row-fill,
+.chart-alternative-column-fill {
+    -fx-fill: transparent;
+}
+
+.axis {
+    -fx-tick-label-fill: -c-text-secondary;
+}
+
+.axis-label {
+    -fx-text-fill: -c-text-secondary;
+}
+
+.axis-tick-mark,
+.axis-minor-tick-mark {
+    -fx-stroke: -c-border;
+}
+
+.chart-legend {
+    -fx-background-color: transparent;
+}
+
+.chart-legend-item {
+    -fx-text-fill: -c-text-secondary;
+}
+
+.chart-pie {
+    -fx-border-color: -c-surface;
+    -fx-border-width: 2;
+}
+
+.chart-pie-label {
+    -fx-fill: -c-text-secondary;
+}
+
+.chart-pie-label-line {
+    -fx-stroke: -c-text-muted;
+}
+
+/* Slice order follows CampaignSummary.Outcome: no response, failed, successful detection. */
+.default-color0.chart-pie,
+.default-color0.pie-legend-symbol {
+    -fx-pie-color: -c-warning;
+}
+
+.default-color1.chart-pie,
+.default-color1.pie-legend-symbol {
+    -fx-pie-color: -c-danger;
+}
+
+.default-color2.chart-pie,
+.default-color2.pie-legend-symbol {
+    -fx-pie-color: -c-success;
+}
+
+/* Modena derives the bar's background from -fx-bar-fill with derive(), which accepts
+   only a solid colour, so the gradient replaces the whole background instead. */
+.default-color0.chart-bar {
+    -fx-bar-fill: -c-primary;
+    -fx-background-color: linear-gradient(to top, #3478F6, #22D3EE);
+    -fx-background-insets: 0;
+    -fx-background-radius: 4 4 0 0;
+}
+
+/* ===================================================================== */
+/* Dialogs and popups                                                    */
+/* ===================================================================== */
+
+.dialog-pane {
+    -fx-background-color: -c-surface;
+}
+
+.dialog-pane > .header-panel {
+    -fx-background-color: -c-raised;
+    -fx-border-color: transparent transparent -c-border transparent;
+}
+
+.dialog-pane > .header-panel .label {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.dialog-pane > .content.label {
+    -fx-text-fill: -c-text-secondary;
+}
+
+.dialog-pane > .button-bar > .container {
+    -fx-padding: 12 16;
+}
+
+.dialog-pane .details-button {
+    -fx-text-fill: -c-accent;
+}
+
+.tooltip {
+    -fx-background-color: -c-raised;
+    -fx-background-radius: 6;
+    -fx-text-fill: -c-text;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 6;
+}
+
+.context-menu {
+    -fx-background-color: -c-raised;
+    -fx-background-radius: 8;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 8;
+}
+
+.menu-item .label {
+    -fx-text-fill: -c-text;
+}
+
+.menu-item:focused {
+    -fx-background-color: -c-primary;
+}
+
+/* ===================================================================== */
+/* Login                                                                 */
+/* ===================================================================== */
+
+.login-pane {
+    -fx-background-color: radial-gradient(center 50% 0%, radius 90%, #151F32 0%, #0B1220 70%);
+}

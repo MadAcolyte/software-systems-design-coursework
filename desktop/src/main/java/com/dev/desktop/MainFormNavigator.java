@@ -19,18 +19,11 @@ public class MainFormNavigator {
         MainFormController controller = loader.getController();
         controller.setSession(session, profile);
 
-        stage.setScene(new Scene(root));
-        stage.setTitle(Constants.MAIN_WINDOW_TITLE + titleSuffix(profile.role()));
+        Scene scene = new Scene(root);
+        Theme.applyTo(scene);
+        stage.setScene(scene);
+        stage.setTitle(Constants.MAIN_WINDOW_TITLE + " - " + profile.role().displayName());
         stage.sizeToScene();
         stage.centerOnScreen();
-    }
-
-    private static String titleSuffix(UserRole role) {
-        return switch (role) {
-            case CYBERSECURITY_MANAGER -> " - Manager";
-            case CYBERSECURITY_ANALYST -> " - Analyst";
-            case CYBERSECURITY_ENGINEER -> " - Engineer";
-            case EMPLOYEE -> " - Employee";
-        };
     }
 }

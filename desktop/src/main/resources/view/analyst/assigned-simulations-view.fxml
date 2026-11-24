@@ -5,12 +5,13 @@
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.dev.desktop.analyst.AnalystController" fx:id="analystRoot"
       id="assignedSimulationsRoot" spacing="14" prefWidth="1040" prefHeight="680"
-      minWidth="0" minHeight="0" style="-fx-background-color: white;">
+      minWidth="0" minHeight="0" styleClass="page">
     <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
-    <Label text="Assigned simulations" style="-fx-font-size: 22; -fx-font-weight: bold;"/>
-    <Label text="Run the campaigns assigned to you and send their emails." wrapText="true"/>
+    <Label text="Assigned simulations" styleClass="page-title"/>
+    <Label text="Run the campaigns assigned to you and send their emails." wrapText="true"
+           styleClass="page-subtitle"/>
     <HBox spacing="10" alignment="CENTER_LEFT">
-        <Label fx:id="campaignCount" text="0 assigned campaigns" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+        <Label fx:id="campaignCount" styleClass="count-label" text="0 assigned campaigns" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
         <Button text="Refresh" onAction="#refresh"/>
     </HBox>
     <TableView fx:id="campaignsTable" prefHeight="240" minHeight="160" VBox.vgrow="ALWAYS">
@@ -33,12 +34,12 @@
     <HBox spacing="10" alignment="CENTER_LEFT">
         <TextField fx:id="senderField" promptText="Sender: the connected Gmail address or its verified alias"
                    HBox.hgrow="ALWAYS"/>
-        <Button fx:id="sendButton" text="Send emails" onAction="#sendEmails"/>
+        <Button styleClass="button-primary" fx:id="sendButton" text="Send emails" onAction="#sendEmails"/>
     </HBox>
     <Label text="Emails can be sent while a campaign is active. Each employee is emailed at most once."
-           wrapText="true" style="-fx-text-fill: #64748b;"/>
+           wrapText="true" styleClass="hint"/>
     <HBox spacing="10" alignment="CENTER_LEFT">
-        <Label text="Deliveries" style="-fx-font-size: 16; -fx-font-weight: bold;" HBox.hgrow="ALWAYS"
+        <Label text="Deliveries" styleClass="section-title" HBox.hgrow="ALWAYS"
                maxWidth="Infinity"/>
         <Button text="Refresh deliveries" onAction="#refreshDeliveries"/>
     </HBox>
@@ -53,5 +54,5 @@
             <TableColumn fx:id="sentAtColumn" text="SENT (Europe/Vilnius)" prefWidth="200"/>
         </columns>
     </TableView>
-    <Label fx:id="message" wrapText="true" minHeight="-Infinity" style="-fx-text-fill: #334155;"/>
+    <Label fx:id="message" wrapText="true" minHeight="-Infinity" styleClass="status-message"/>
 </VBox>

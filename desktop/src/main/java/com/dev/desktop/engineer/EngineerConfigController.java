@@ -1,5 +1,6 @@
 package com.dev.desktop.engineer;
 
+import com.dev.desktop.Theme;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
 import com.dev.desktop.engineer.EngineerApiClient.GmailPurpose;
@@ -111,6 +112,7 @@ public class EngineerConfigController {
         urlArea.selectAll();
         Alert dialog = new Alert(Alert.AlertType.INFORMATION);
         dialog.initOwner(configRoot.getScene().getWindow());
+        Theme.applyTo(dialog);
         dialog.setTitle("Connect Gmail (" + purpose.name().toLowerCase(java.util.Locale.ROOT) + ")");
         dialog.setHeaderText("Finish signing in to Google in your browser, then click Refresh.");
         dialog.setContentText("If the browser did not open, copy this link:");
@@ -134,6 +136,7 @@ public class EngineerConfigController {
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
                 "Disconnect the " + label + " Gmail mailbox?", ButtonType.CANCEL, ButtonType.OK);
         confirmation.initOwner(configRoot.getScene().getWindow());
+        Theme.applyTo(confirmation);
         confirmation.setHeaderText("Disconnect Gmail");
         if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
             return;

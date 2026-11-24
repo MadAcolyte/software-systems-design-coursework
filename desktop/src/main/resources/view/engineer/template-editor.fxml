@@ -7,7 +7,7 @@
       spacing="12" prefWidth="520" minWidth="0">
     <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
     <Label text="Enter the template details. The ID is assigned automatically." wrapText="true"
-           style="-fx-text-fill: #64748b;"/>
+           styleClass="page-subtitle"/>
     <ScrollPane fitToWidth="true" prefHeight="420" minHeight="240" VBox.vgrow="ALWAYS">
         <VBox fx:id="formFields" spacing="8">
             <Label text="Name" labelFor="$nameField"/>
@@ -30,5 +30,5 @@
         </VBox>
     </ScrollPane>
     <Label fx:id="editorMessage" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"
-           style="-fx-text-fill: #b91c1c;"/>
+           styleClass="error-message"/>
 </VBox>

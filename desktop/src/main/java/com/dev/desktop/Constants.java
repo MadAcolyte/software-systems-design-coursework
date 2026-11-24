@@ -13,6 +13,7 @@ public final class Constants {
     public static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
 
     public static final int HTTP_OK = 200;
+    public static final int HTTP_NO_CONTENT = 204;
     public static final int HTTP_BAD_REQUEST = 400;
     public static final int HTTP_UNAUTHORIZED = 401;
     public static final String CONTENT_TYPE_HEADER = "Content-Type";
@@ -30,6 +31,7 @@ public final class Constants {
     public static final String SESSION_EXPIRED = "Your session has expired. Please sign in again.";
 
     public static final String SERVER_CONNECTION_FAILED = "Cannot connect to the server. Please try again.";
+    public static final String LOGIN_FORM_RESOURCE = "/view/auth/login-form.fxml";
     public static final String MAIN_FORM_RESOURCE = "/view/shared/main-form.fxml";
     public static final String MANAGER_FORM_RESOURCE = "/view/manager/simulationAssignments-view.fxml";
     public static final String ANALYST_FORM_RESOURCE = "/view/analyst/assigned-simulations-view.fxml";
@@ -43,7 +45,9 @@ public final class Constants {
     public static final String ENGINEER_TEMPLATE_EDITOR_RESOURCE = "/view/engineer/template-editor.fxml";
     public static final String ENGINEER_EDITOR_OPEN_FAILED = "Could not open the form. Please try again.";
     public static final String EMPLOYEE_TRAININGS_RESOURCE = "/view/employee/trainings-view.fxml";
+    public static final String EMPLOYEE_RESULTS_RESOURCE = "/view/employee/results-view.fxml";
     public static final String ANALYST_TRAININGS_RESOURCE = "/view/analyst/trainings-view.fxml";
     public static final String TRAINING_EDITOR_RESOURCE = "/view/analyst/training-editor.fxml";
     public static final String MAIN_WINDOW_TITLE = "Phishing Simulation";
+    public static final String STYLESHEET_RESOURCE = "/style/app.css";
 }
