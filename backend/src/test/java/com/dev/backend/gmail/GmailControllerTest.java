@@ -80,6 +80,30 @@ class GmailControllerTest {
     }
 
     @Test
+    void engineerSeesPerPurposeConnectionStatusWithoutCaching() throws Exception {
+        User engineer = user(UserRole.CYBERSECURITY_ENGINEER);
+        when(auth.authenticate("valid")).thenReturn(engineer);
+        java.util.Map<GmailConnectionPurpose, Boolean> statuses =
+                new java.util.EnumMap<>(GmailConnectionPurpose.class);
+        statuses.put(GmailConnectionPurpose.SENDER, true);
+        statuses.put(GmailConnectionPurpose.REPORTS, false);
+        when(oauth.connectionStatus(engineer)).thenReturn(statuses);
+        mvc.perform(get("/gmail/connection/status").header("Authorization", "Bearer valid"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.sender").value(true))
+                .andExpect(jsonPath("$.reports").value(false));
+    }
+
+    @Test
+    void otherRolesCannotSeeConnectionStatus() throws Exception {
+        when(auth.authenticate("employee")).thenReturn(user(UserRole.EMPLOYEE));
+        mvc.perform(get("/gmail/connection/status").header("Authorization", "Bearer employee"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(oauth);
+    }
+
+    @Test
     void disconnectRequiresBearerAuthentication() throws Exception {
         mvc.perform(delete("/gmail/connection")).andExpect(status().isUnauthorized());
         verifyNoInteractions(oauth);

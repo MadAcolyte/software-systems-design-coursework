@@ -1,8 +1,13 @@
 package com.dev.desktop;
 
 import com.dev.desktop.analyst.AnalystController;
+import com.dev.desktop.analyst.TrainingAssignmentController;
 import com.dev.desktop.auth.AuthenticatedUser;
 import com.dev.desktop.auth.LoginSession;
+import com.dev.desktop.engineer.EngineerConfigController;
+import com.dev.desktop.engineer.TemplateAdminController;
+import com.dev.desktop.employee.EmployeeTrainingController;
+import com.dev.desktop.engineer.UserAdminController;
 import com.dev.desktop.manager.ManagerController;
 import com.dev.desktop.manager.ManagerResultsController;
 import javafx.fxml.FXML;
@@ -33,7 +38,8 @@ public class MainFormController {
         switch (profile.role()) {
             case CYBERSECURITY_MANAGER -> openManager(profile);
             case CYBERSECURITY_ANALYST -> openAnalyst(profile);
-            case CYBERSECURITY_ENGINEER, EMPLOYEE -> { }
+            case CYBERSECURITY_ENGINEER -> openEngineer(profile);
+            case EMPLOYEE -> openEmployee(profile);
         }
     }
 
@@ -53,8 +59,58 @@ public class MainFormController {
         AnalystController controller = loader.getController();
         showScreen(root);
         addMenuItem("Assigned simulations", () -> showScreen(root));
+        addMenuItem("Assign trainings", () -> openAnalystTrainings(profile));
         addMenuItem("Results", this::openResults);
         controller.setSession(session, profile);
+    }
+
+    /** The analyst creates trainings and assigns them to employees in their organization. */
+    private void openAnalystTrainings(AuthenticatedUser profile) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(Constants.ANALYST_TRAININGS_RESOURCE));
+            Parent root = loader.load();
+            TrainingAssignmentController controller = loader.getController();
+            showScreen(root);
+            controller.setSession(session, profile);
+        } catch (IOException exception) {
+            showMessage("Could not open Assign trainings. Please try again.");
+        }
+    }
+
+    /** The employee's single screen: the trainings assigned to them. */
+    private void openEmployee(AuthenticatedUser profile) throws IOException {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource(Constants.EMPLOYEE_TRAININGS_RESOURCE));
+        Parent root = loader.load();
+        EmployeeTrainingController controller = loader.getController();
+        showScreen(root);
+        addMenuItem("Trainings", () -> showScreen(root));
+        controller.setSession(session, profile);
+    }
+
+    /** The engineer administers users, phishing templates and the Gmail/Gemini configuration. */
+    private void openEngineer(AuthenticatedUser profile) {
+        addMenuItem("Users", () -> openEngineerScreen(Constants.ENGINEER_USERS_RESOURCE, profile));
+        addMenuItem("Phishing Templates", () -> openEngineerScreen(Constants.ENGINEER_TEMPLATES_RESOURCE, profile));
+        addMenuItem("Configuration", () -> openEngineerScreen(Constants.ENGINEER_CONFIG_RESOURCE, profile));
+        openEngineerScreen(Constants.ENGINEER_USERS_RESOURCE, profile);
+    }
+
+    private void openEngineerScreen(String resource, AuthenticatedUser profile) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(resource));
+            Parent root = loader.load();
+            Object controller = loader.getController();
+            showScreen(root);
+            if (controller instanceof UserAdminController users) {
+                users.setSession(session, profile);
+            } else if (controller instanceof TemplateAdminController templates) {
+                templates.setSession(session, profile);
+            } else if (controller instanceof EngineerConfigController config) {
+                config.setSession(session, profile);
+            }
+        } catch (IOException exception) {
+            showMessage("Could not open this screen. Please try again.");
+        }
     }
 
     /** Managers and analysts share this screen; the backend lists only the campaigns each may see. */

@@ -100,6 +100,18 @@ public class GmailOAuthService {
         connections.delete(connection);
     }
 
+    /** Reports, per purpose, whether the engineer's organization currently has a Gmail connection. */
+    public java.util.Map<GmailConnectionPurpose, Boolean> connectionStatus(User actor) {
+        requireEngineer(actor);
+        Long organizationId = actor.getOrganization().getId();
+        java.util.Map<GmailConnectionPurpose, Boolean> status =
+                new java.util.EnumMap<>(GmailConnectionPurpose.class);
+        for (GmailConnectionPurpose purpose : GmailConnectionPurpose.values()) {
+            status.put(purpose, connections.findByOrganization_IdAndPurpose(organizationId, purpose).isPresent());
+        }
+        return status;
+    }
+
     private String buildAuthorizationUrl(String state, String verifier) {
         GoogleAuthorizationCodeRequestUrl url = flow.newAuthorizationUrl()
                 .setRedirectUri(redirectUri)

@@ -87,7 +87,7 @@ class AnalystViewTest {
 
         fx(() -> {
             stage = new Stage();
-            Parent login = FXMLLoader.load(getClass().getResource("/mvp/login-form.fxml"));
+            Parent login = FXMLLoader.load(getClass().getResource("/view/auth/login-form.fxml"));
             stage.setScene(new Scene(login));
             stage.show();
             ((TextField) login.lookup("#emailField")).setText("anna@example.com");

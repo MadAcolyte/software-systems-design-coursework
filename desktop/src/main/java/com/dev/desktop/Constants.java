@@ -30,11 +30,20 @@ public final class Constants {
     public static final String SESSION_EXPIRED = "Your session has expired. Please sign in again.";
 
     public static final String SERVER_CONNECTION_FAILED = "Cannot connect to the server. Please try again.";
-    public static final String MAIN_FORM_RESOURCE = "/mvp/main-form.fxml";
-    public static final String MANAGER_FORM_RESOURCE = "/mvp/simulationAssignments-view.fxml";
-    public static final String ANALYST_FORM_RESOURCE = "/mvp/assigned-simulations-view.fxml";
-    public static final String RESULTS_RESOURCE = "/mvp/results-view.fxml";
-    public static final String CAMPAIGN_EDITOR_RESOURCE = "/mvp/campaign-editor.fxml";
+    public static final String MAIN_FORM_RESOURCE = "/view/shared/main-form.fxml";
+    public static final String MANAGER_FORM_RESOURCE = "/view/manager/simulationAssignments-view.fxml";
+    public static final String ANALYST_FORM_RESOURCE = "/view/analyst/assigned-simulations-view.fxml";
+    public static final String RESULTS_RESOURCE = "/view/shared/results-view.fxml";
+    public static final String CAMPAIGN_EDITOR_RESOURCE = "/view/manager/campaign-editor.fxml";
     public static final String CAMPAIGN_EDITOR_OPEN_FAILED = "Could not open the campaign form. Please try again.";
+    public static final String ENGINEER_USERS_RESOURCE = "/view/engineer/users-view.fxml";
+    public static final String ENGINEER_TEMPLATES_RESOURCE = "/view/engineer/templates-view.fxml";
+    public static final String ENGINEER_CONFIG_RESOURCE = "/view/engineer/config-view.fxml";
+    public static final String ENGINEER_USER_EDITOR_RESOURCE = "/view/engineer/user-editor.fxml";
+    public static final String ENGINEER_TEMPLATE_EDITOR_RESOURCE = "/view/engineer/template-editor.fxml";
+    public static final String ENGINEER_EDITOR_OPEN_FAILED = "Could not open the form. Please try again.";
+    public static final String EMPLOYEE_TRAININGS_RESOURCE = "/view/employee/trainings-view.fxml";
+    public static final String ANALYST_TRAININGS_RESOURCE = "/view/analyst/trainings-view.fxml";
+    public static final String TRAINING_EDITOR_RESOURCE = "/view/analyst/training-editor.fxml";
     public static final String MAIN_WINDOW_TITLE = "Phishing Simulation";
 }

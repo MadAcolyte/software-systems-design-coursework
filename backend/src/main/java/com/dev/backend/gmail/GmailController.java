@@ -34,6 +34,17 @@ public class GmailController {
     }
 
     @PreAuthorize("hasAuthority('CYBERSECURITY_ENGINEER')")
+    @GetMapping("/gmail/connection/status")
+    public Map<String, Boolean> connectionStatus(@AuthenticationPrincipal User actor,
+                                                 HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        Map<GmailConnectionPurpose, Boolean> status = gmailOAuthService.connectionStatus(actor);
+        return Map.of(
+                "sender", status.getOrDefault(GmailConnectionPurpose.SENDER, false),
+                "reports", status.getOrDefault(GmailConnectionPurpose.REPORTS, false));
+    }
+
+    @PreAuthorize("hasAuthority('CYBERSECURITY_ENGINEER')")
     @DeleteMapping("/gmail/connection")
     public void disconnect(@AuthenticationPrincipal User actor,
                            @RequestParam(defaultValue = "sender") String purpose) {

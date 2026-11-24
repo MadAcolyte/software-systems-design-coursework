@@ -33,6 +33,7 @@ public class User {
     @Setter
     private Instant lastLoginAt;
     private Instant createdAt;
+    @Setter
     @Enumerated(EnumType.STRING)
     private UserRole role;
     @ManyToOne

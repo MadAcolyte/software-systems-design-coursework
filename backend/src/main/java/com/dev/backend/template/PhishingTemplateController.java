@@ -1,7 +1,5 @@
 package com.dev.backend.template;
 
-import com.dev.backend.error.ConflictException;
-import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.error.NotFoundException;
 import com.dev.backend.repository.TemplateRepo;
 import com.dev.backend.user.User;
@@ -43,24 +41,24 @@ public class PhishingTemplateController {
                 .orElseThrow(() -> new NotFoundException("Template not found"));
     }
 
-    public record TemplateRequest(Long id, String name, String description, String subject, String bodyHtml,
+    /** The ID is assigned by the server, not supplied by the client. */
+    public record TemplateRequest(String name, String description, String subject, String bodyHtml,
                                   String landingPageUrl, TemplateDifficulty difficulty) {}
 
     @PostMapping("/templates")
     @Transactional
     public TemplateResponse createTemplate(@RequestBody TemplateRequest request, @AuthenticationPrincipal User actor) {
         actor.requireOrganizationId();
-        if (request.id() == null) {
-            throw new InvalidInputException("Template ID is required");
-        }
-        if (templates.existsById(request.id())) {
-            throw new ConflictException("Template ID unavailable");
-        }
         Instant now = Instant.now();
-        PhishingTemplate template = new PhishingTemplate(request.id(), request.name(), request.description(),
+        PhishingTemplate template = new PhishingTemplate(nextTemplateId(), request.name(), request.description(),
                 request.subject(), request.bodyHtml(), request.landingPageUrl(), request.difficulty(), now, now, actor);
         entities.persist(template);
         return TemplateResponse.from(template);
+    }
+
+    private long nextTemplateId() {
+        return entities.createQuery("select coalesce(max(t.id), 0) from PhishingTemplate t", Long.class)
+                .getSingleResult() + 1;
     }
 
     @PutMapping("/templates/{id}")

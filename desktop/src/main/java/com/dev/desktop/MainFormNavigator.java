@@ -29,7 +29,8 @@ public class MainFormNavigator {
         return switch (role) {
             case CYBERSECURITY_MANAGER -> " - Manager";
             case CYBERSECURITY_ANALYST -> " - Analyst";
-            case CYBERSECURITY_ENGINEER, EMPLOYEE -> "";
+            case CYBERSECURITY_ENGINEER -> " - Engineer";
+            case EMPLOYEE -> " - Employee";
         };
     }
 }

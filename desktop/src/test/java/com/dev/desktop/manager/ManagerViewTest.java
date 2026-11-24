@@ -109,7 +109,7 @@ class ManagerViewTest {
         System.setProperty(Constants.API_URL_PROPERTY, LoopbackServer.uri(server).toString());
         fx(() -> {
             stage = new Stage();
-            Parent login = FXMLLoader.load(getClass().getResource("/mvp/login-form.fxml"));
+            Parent login = FXMLLoader.load(getClass().getResource("/view/auth/login-form.fxml"));
             stage.setScene(new Scene(login));
             stage.show();
             ((TextField) login.lookup("#emailField")).setText("manager@example.com");
@@ -152,7 +152,7 @@ class ManagerViewTest {
             }
         };
         fx(() -> {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/mvp/login-form.fxml"));
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/view/auth/login-form.fxml"));
             loader.setControllerFactory(type -> new LoginFormController(unavailable));
             stage.setScene(new Scene(loader.load()));
             ((TextField) node("emailField")).setText("manager@example.com");

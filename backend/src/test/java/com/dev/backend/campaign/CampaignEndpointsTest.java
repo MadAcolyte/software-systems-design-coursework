@@ -124,7 +124,7 @@ class CampaignEndpointsTest {
         mvc.perform(put("/users/2").header("Authorization", bearer).contentType("application/json")
                         .content("""
                                 {"id":4,"name":"Edited","surname":"Surname","email":"updated@example.com",
-                                 "role":"CYBERSECURITY_ENGINEER","passwordHash":"changed","organization":{"id":30}}
+                                 "passwordHash":"changed","organization":{"id":30}}
                                 """))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(2))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
@@ -215,25 +215,32 @@ class CampaignEndpointsTest {
     }
 
     @Test
-    void creationUsesAuthenticatedOrganizationAndRejectsDuplicateIds() throws Exception {
+    void creationUsesAuthenticatedOrganizationServerAssignedIdsAndRejectsOtherRoles() throws Exception {
         User engineer = user(3L, UserRole.CYBERSECURITY_ENGINEER, manager.getOrganization());
         entities.persist(engineer);
         String bearer = "Bearer " + auth.login(engineer.getEmail(), "test".toCharArray()).accessToken();
-        String body = """
-                {"id":77,"name":"New","role":"CYBERSECURITY_MANAGER","passwordHash":"test-hash",
-                 "organization":{"id":888},"createdBy":{"id":888}}
+        // The client no longer supplies an id; the server assigns it and forces its own organization.
+        String userBody = """
+                {"name":"New","surname":"User","email":"new.user@example.com","password":"test-pass",
+                 "role":"CYBERSECURITY_MANAGER","organization":{"id":888}}
                 """;
-        mvc.perform(post("/users").header("Authorization", bearer).contentType("application/json").content(body))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.organization.id").value(1))
+        mvc.perform(post("/users").header("Authorization", bearer).contentType("application/json").content(userBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.organization.id").value(1))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
-        mvc.perform(post("/templates").header("Authorization", bearer).contentType("application/json").content(body))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.createdById").value(3));
-        for (String path : List.of("/users", "/templates")) {
-            mvc.perform(post(path).header("Authorization", bearer).contentType("application/json").content(body))
-                    .andExpect(status().isConflict());
-            mvc.perform(post(path).header("Authorization", managerBearer).contentType("application/json").content(body))
-                    .andExpect(status().isForbidden());
-        }
+        String templateBody = """
+                {"name":"T","subject":"S","bodyHtml":"<p>hi</p>","difficulty":"EASY"}
+                """;
+        mvc.perform(post("/templates").header("Authorization", bearer).contentType("application/json").content(templateBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.createdById").value(3));
+        // Non-engineers may not create users or templates.
+        mvc.perform(post("/users").header("Authorization", managerBearer).contentType("application/json").content(userBody))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/templates").header("Authorization", managerBearer).contentType("application/json").content(templateBody))
+                .andExpect(status().isForbidden());
     }
 
     @Test

@@ -26,7 +26,7 @@ class GeminiReplyGeneratorTest {
         properties.setModel("gemini-2.5-flash");
         properties.setBaseUrl("https://generativelanguage.googleapis.com/v1beta/");
         MockHttpTransport transport = new MockHttpTransport.Builder().setLowLevelHttpResponse(response).build();
-        return new GeminiReplyGenerator(properties, transport);
+        return new GeminiReplyGenerator(new GeminiClient(properties, transport));
     }
 
     private static MockLowLevelHttpResponse jsonResponse(String body) {
@@ -42,7 +42,7 @@ class GeminiReplyGeneratorTest {
         properties.setApiKey("gemini-secret");
         properties.setModel("gemini-2.5-flash");
         properties.setBaseUrl("https://generativelanguage.googleapis.com/v1beta/");
-        GeminiReplyGenerator generator = new GeminiReplyGenerator(properties, transport);
+        GeminiReplyGenerator generator = new GeminiReplyGenerator(new GeminiClient(properties, transport));
 
         assertEquals("Yes, it's us. Click the link to confirm.", generator.composeReply(CONTEXT));
 
@@ -77,7 +77,7 @@ class GeminiReplyGeneratorTest {
         GeminiProperties properties = new GeminiProperties();
         properties.setApiKey("  ");
         GeminiReplyGenerator generator =
-                new GeminiReplyGenerator(properties, new MockHttpTransport.Builder().build());
+                new GeminiReplyGenerator(new GeminiClient(properties, new MockHttpTransport.Builder().build()));
 
         assertThrows(AiReplyUnavailableException.class, () -> generator.composeReply(CONTEXT));
     }
