@@ -1,80 +1,100 @@
-# Phishing
+# Phishing simulation system with AI
 
-Java 21 project with two independent Maven modules. Open the root `pom.xml`
-in IntelliJ IDEA and reload Maven to import both modules. Set the project SDK
-and Maven runner JDK to Java 21.
+A single-company SaaS system that tests employees' phishing awareness: it sends
+training phishing e-mails and uses an AI that impersonates the sender to continue
+the conversation with suspicious recipients. Java 21, Spring Boot backend, JavaFX
+desktop client, MySQL.
 
 ```text
 pom.xml                     Maven aggregator (packaging: pom)
 mvnw / mvnw.cmd / .mvn/      Shared Maven wrapper
+compose.yaml                Docker Compose: MySQL + backend
 backend/
-  pom.xml                   Spring Boot dependencies and plugin
+  Dockerfile                Backend container image
+  .env.example              Template for backend/.env (secrets, DB, Gmail, Gemini)
   src/main/java/com/dev/backend/BackendApplication.java
-  src/main/resources/       Backend configuration
-  src/test/                 Context test and isolated H2 test configuration
 desktop/
-  pom.xml                   JavaFX dependencies and launch plugin
-  src/main/java/            Java module, application, launcher and controller
-  src/main/resources/       FXML view
+  src/main/java/            JavaFX application, launcher and controllers
+  src/main/resources/view/  FXML views (app, campaign, configuration, templates, training, users)
+ARCHITECTURE.md             Architecture document (components, data path, AI, changes since stage I)
 ```
 
-## Prerequisites
+## Run the backend in Docker (one command)
 
-- JDK 21 with `JAVA_HOME` pointing to the JDK.
-- Internet access on the first build to download Maven and dependencies.
-- A graphical Windows session for JavaFX.
-- An accessible MySQL database for normal backend runs. Tests use an in-memory
-  H2 database in the `test` profile; no database server is needed for verification.
+The backend and its MySQL database start together in containers. This is the
+recommended way to run the system.
 
-## Windows commands
+1. Create `backend/.env` by copying `backend/.env.example`, then fill in the
+   Gmail and Gemini values (see [backend/GMAIL.md](backend/GMAIL.md)). The Docker
+   database account defaults to `phishing`/`phishing`; nothing else is required
+   for the database.
+2. From the repository root, run:
 
-Run all commands in PowerShell from the repository root.
+   ```powershell
+   docker compose --env-file backend/.env up --build
+   ```
 
-Build and verify both modules:
+That one command builds the backend image, starts MySQL, waits until it is
+healthy, then starts the backend on `http://localhost:8080`. All configuration
+comes from environment variables; nothing is baked into the image. MySQL data
+persists in the `mysql-data` volume.
+
+Stop it with Ctrl+C, or from another terminal:
 
 ```powershell
-.\mvnw.cmd clean verify
+docker compose --env-file backend/.env down
 ```
 
-Start the backend (replace values with your local database settings):
+## Run the desktop client
 
-```powershell
-$env:SPRING_DATASOURCE_URL = 'jdbc:mysql://localhost:3306/phishing'
-$env:SPRING_DATASOURCE_USERNAME = 'phishing'
-$env:SPRING_DATASOURCE_PASSWORD = '<your-local-password>'
-.\mvnw.cmd -pl backend spring-boot:run
-```
-
-Start the desktop app independently in another terminal:
+The JavaFX client is a graphical Windows application, so it runs on the host (not
+in a container) and connects to the backend at `http://localhost:8080`. With the
+backend running (Docker or locally), start it from the repository root:
 
 ```powershell
 .\mvnw.cmd -pl desktop javafx:run
 ```
 
-For a disposable backend smoke test using only the test database:
+It opens a login form, authenticates through the backend, then shows the
+signed-in user's screens by role. To point it at a different backend, pass
+`-Dphishing.api.url=http://host:8080`.
+
+## Prerequisites
+
+- **For Docker:** Docker Desktop (Compose v2). Internet access on the first
+  build to download the base images and Maven dependencies.
+- **For the desktop client and local builds:** JDK 21 with `JAVA_HOME` set, and a
+  graphical Windows session for JavaFX.
+- Tests use an in-memory H2 database, so no database server is needed to build
+  and verify.
+
+## Build and verify
+
+Build both modules and run every test (no database server needed):
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+## Run the backend without Docker
+
+For local development against your own MySQL, put the database credentials in
+`backend/.env` (`DB_USERNAME`, `DB_PASSWORD`; these may be `root`) and run:
+
+```powershell
+.\mvnw.cmd -pl backend spring-boot:run
+```
+
+For a disposable smoke test using only the in-memory test database:
 
 ```powershell
 .\mvnw.cmd -pl backend spring-boot:run "-Dspring-boot.run.useTestClasspath=true" "-Dspring-boot.run.profiles=test"
 ```
 
-Stop either application with Ctrl+C (or close the desktop window).
-The backend listens on port 8080 by default. Normal startup also requires the Gmail settings described in [backend/GMAIL.md](backend/GMAIL.md).
+The backend listens on port 8080. Normal startup also requires the Gmail settings
+described in [backend/GMAIL.md](backend/GMAIL.md).
 
-## Containerised run (Docker)
-
-The backend and its MySQL database start together with one command. Fill in
-`backend/.env` first (copy from `backend/.env.example`); every setting is read
-from environment variables, nothing is baked into the image. From the repository
-root:
-
-```powershell
-docker compose --env-file backend/.env up --build
-```
-
-MySQL data persists in the `mysql-data` volume; the backend is published on
-`http://localhost:8080`. Stop it with Ctrl+C, or `docker compose down`.
-
-## Architecture document and III stage checks
+## Architecture document and stage III checks
 
 The architecture document is [ARCHITECTURE.md](ARCHITECTURE.md): the final
 component diagram, the data path for one user action, the design decision in
@@ -100,12 +120,16 @@ with the actual result written to `backend/target/ai-quality-report.txt`
 (`ReplyQualityEvaluationTest`). Stateless API: a token issued by one backend
 instance is accepted by a fresh one (`StatelessSessionTest`).
 
-## Application
+## Application notes
 
-The desktop opens a login form, authenticates through the backend, then loads the signed-in user's profile. Managers can open Assignments and Results. Assignments supports filtering and editing drafts. Completed campaigns remain available as evidence. Results shows the selected campaign with its outcome and delivery statistics and one row per employee, loaded from `GET /campaigns/{id}/summary` (managers only).
+The Spring Boot backend groups authentication, users, templates, campaigns,
+Gmail integration, the AI persuasion loop and training under `com.dev.backend`.
+Engineers administer users and templates within their organization; managers plan
+campaigns and review results; analysts run simulations and assign training;
+employees take part in their mailbox and view their own results and training.
 
-The Spring Boot backend groups authentication, users, templates, campaigns and Gmail integration under `com.dev.backend`. Engineers administer users and templates within their organization. The manager directory at `GET /users/directory` returns the fields the editor needs. `GET /auth/me` returns the signed-in user's own profile.
-
-Active desktop layouts live in `desktop/src/main/resources/mvp`.
-
-A legacy campaign containing references to another organization causes the affected list or detail request to return HTTP 409. A manager who knows the draft ID can repair it by submitting its complete, organization-local configuration to PUT /campaigns/{id}. Existing targets remain stored until that explicit update. Completed records stay read-only.
+Every request is authorized on the server by role (`@PreAuthorize`), and the
+organization is always taken from the signed-in user, never from the request, so
+one client's data is never reachable by another. Sessions and pending Gmail
+authorizations are stored in the database, so the API keeps no per-request state
+in process memory.
