@@ -1,13 +1,19 @@
-# Starts MySQL and the backend API. Run from the repository root:
+# Starts MySQL and the backend API together. Run from the repository root:
 #   docker compose --env-file backend/.env up --build
-# Every setting comes from environment variables defined in backend/.env (see backend/.env.example).
+#
+# The containerised database is self-contained: it creates its own application
+# account from DB_APP_USER / DB_APP_PASSWORD (defaults below) and the backend
+# connects with the same values. These are intentionally separate from the
+# DB_USERNAME / DB_PASSWORD in backend/.env, which point at a developer's local
+# MySQL and may be "root" (a name the MySQL image cannot create). The Gmail and
+# Gemini settings are still read from backend/.env via env_file.
 services:
   mysql:
     image: mysql:8.4
     environment:
       MYSQL_DATABASE: phishing_simulation
-      MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME in backend/.env (not root)}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in backend/.env}
+      MYSQL_USER: ${DB_APP_USER:-phishing}
+      MYSQL_PASSWORD: ${DB_APP_PASSWORD:-phishing}
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     volumes:
       - mysql-data:/var/lib/mysql
@@ -21,8 +27,11 @@ services:
     build: ./backend
     env_file: backend/.env
     environment:
-      # Inside the compose network the database is reached by its service name, not localhost.
+      # Inside the compose network the database is reached by its service name, not localhost,
+      # and with the dedicated application account created above (overriding backend/.env).
       DB_URL: jdbc:mysql://mysql:3306/phishing_simulation
+      DB_USERNAME: ${DB_APP_USER:-phishing}
+      DB_PASSWORD: ${DB_APP_PASSWORD:-phishing}
     ports:
       - "8080:8080"
     depends_on:
