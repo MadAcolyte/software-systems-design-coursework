@@ -14,6 +14,7 @@ public class GeminiReplyGenerator implements AiReplyGenerator {
     @Override
     public String composeReply(PersuasionContext context) {
         return gemini.generateText(
+                context.model(),
                 PersuasionPrompt.systemInstruction(context),
                 PersuasionPrompt.conversation(context));
     }

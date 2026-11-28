@@ -5,11 +5,13 @@ import java.util.Objects;
 
 /**
  * Everything the model needs to continue a phishing-awareness thread, and nothing more:
- * the persona it must impersonate, the original lure, the training link to steer toward,
- * and the conversation so far ending with the target's latest message.
- * Holding plain values rather than entities keeps the AI provider independent of persistence.
+ * which model the organization chose, the persona it must impersonate, the original lure,
+ * the training link to steer toward, and the conversation so far ending with the target's
+ * latest message. Holding plain values rather than entities keeps the AI provider independent
+ * of persistence.
  */
 public record PersuasionContext(
+        String model,
         String personaName,
         String originalSubject,
         String originalBody,
@@ -17,6 +19,7 @@ public record PersuasionContext(
         List<PersuasionTurn> history) {
 
     public PersuasionContext {
+        requireText(model, "Model");
         requireText(personaName, "Persona name");
         requireText(originalSubject, "Original subject");
         requireText(originalBody, "Original body");

@@ -1,0 +1,106 @@
+<!--
+  Phishing-awareness simulation template: "Google Drive storage almost full".
+  For use inside this training platform only.
+
+  Pretext: a storage-full warning that pressures the reader to click a review link.
+  The {{link}} placeholder is replaced with the per-recipient tracking link when the
+  campaign is sent (see CampaignResult.bodyWithLink). Paste the markup below into the
+  template editor's body field; the surrounding comment is not part of the email.
+
+  Awareness red flags intentionally built in (point these out in the debrief):
+    - Urgency and a deadline ("within 24 hours", "files will be deleted").
+    - A generic greeting instead of the reader's name.
+    - A storage figure and "account" wording Google does not actually email this way.
+    - A single big button hiding where the link really goes.
+-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+       style="background-color:#f5f5f5;margin:0;padding:24px 0;">
+  <tr>
+    <td align="center">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0"
+             style="background-color:#ffffff;border:1px solid #e0e0e0;border-radius:8px;
+                    font-family:Arial,Helvetica,sans-serif;color:#202124;">
+
+        <!-- Header. The inline SVG is the Drive-style triangle; Outlook desktop drops
+             SVG, so the "Drive Storage" text stays as a fallback. -->
+        <tr>
+          <td style="padding:24px 32px 16px 32px;border-bottom:1px solid #eeeeee;">
+            <svg width="24" height="22" viewBox="0 0 88 80" xmlns="http://www.w3.org/2000/svg"
+                 style="vertical-align:middle;">
+              <polygon points="26,40 44,10 62,40 44,50" fill="#1a73e8"/>
+              <polygon points="26,40 8,70 44,70 44,50" fill="#34a853"/>
+              <polygon points="62,40 80,70 44,70 44,50" fill="#fbbc04"/>
+            </svg>
+            <span style="font-size:20px;font-weight:bold;color:#1a73e8;vertical-align:middle;">&nbsp;Drive</span>
+            <span style="font-size:20px;color:#5f6368;vertical-align:middle;">&nbsp;Storage</span>
+          </td>
+        </tr>
+
+        <!-- Body -->
+        <tr>
+          <td style="padding:32px;">
+            <h1 style="font-size:20px;font-weight:normal;margin:0 0 16px 0;color:#202124;">
+              Your storage is almost full
+            </h1>
+
+            <p style="font-size:14px;line-height:22px;margin:0 0 16px 0;color:#3c4043;">
+              Hello,
+            </p>
+
+            <p style="font-size:14px;line-height:22px;margin:0 0 16px 0;color:#3c4043;">
+              Your account is using <strong>14.8 GB of 15 GB</strong>. Once you reach your
+              limit you will not be able to receive new files, and documents that have not
+              been backed up may be removed within 24 hours.
+            </p>
+
+            <!-- Storage bar -->
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                   style="margin:0 0 24px 0;">
+              <tr>
+                <td style="background-color:#e8eaed;border-radius:4px;height:8px;">
+                  <table role="presentation" width="98%" cellpadding="0" cellspacing="0">
+                    <tr><td style="background-color:#d93025;border-radius:4px;height:8px;
+                                   font-size:0;line-height:0;">&nbsp;</td></tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+
+            <p style="font-size:14px;line-height:22px;margin:0 0 24px 0;color:#3c4043;">
+              Review your files and free up space to keep your account active.
+            </p>
+
+            <!-- CTA button -->
+            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px 0;">
+              <tr>
+                <td style="background-color:#1a73e8;border-radius:4px;">
+                  <a href="{{link}}"
+                     style="display:inline-block;padding:12px 28px;font-size:14px;
+                            font-weight:bold;color:#ffffff;text-decoration:none;">
+                    Review storage
+                  </a>
+                </td>
+              </tr>
+            </table>
+
+            <p style="font-size:12px;line-height:18px;margin:0;color:#5f6368;">
+              If the button does not work, copy and paste this link into your browser:<br>
+              <a href="{{link}}" style="color:#1a73e8;">{{link}}</a>
+            </p>
+          </td>
+        </tr>
+
+        <!-- Footer -->
+        <tr>
+          <td style="padding:16px 32px 24px 32px;border-top:1px solid #eeeeee;">
+            <p style="font-size:12px;line-height:18px;margin:0;color:#9aa0a6;">
+              You received this message because automatic backup is enabled for your account.
+              This is a security awareness exercise.
+            </p>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>

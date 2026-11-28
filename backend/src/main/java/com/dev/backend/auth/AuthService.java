@@ -1,7 +1,7 @@
 package com.dev.backend.auth;
 
-import com.dev.backend.repository.UserRepo;
 import com.dev.backend.user.User;
+import com.dev.backend.user.UserRepo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -42,7 +42,9 @@ public class AuthService {
         try {
             validateCredentials(email, password);
             User user = users.findByEmail(email.trim()).orElse(null);
-            if (verifier.verify(user, password) != LoginResult.SUCCESS) {
+            // The password is checked first so a deactivated account takes as long and answers the same.
+            boolean signInAllowed = verifier.matches(user, password) && user.isActive();
+            if (!signInAllowed) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
             }
 
@@ -83,7 +85,10 @@ public class AuthService {
             sessions.remove(token);
             throw unauthorized();
         }
-        return users.findById(session.userId()).orElseThrow(AuthService::unauthorized);
+        // A user deactivated after signing in loses access on their next request.
+        return users.findById(session.userId())
+                .filter(User::isActive)
+                .orElseThrow(AuthService::unauthorized);
     }
 
     public void logout(String token) {

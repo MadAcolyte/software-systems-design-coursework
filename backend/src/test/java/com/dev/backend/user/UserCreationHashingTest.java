@@ -3,9 +3,6 @@ package com.dev.backend.user;
 import com.dev.backend.auth.PasswordHasher;
 import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.organization.Organization;
-import com.dev.backend.repository.UserRepo;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.TypedQuery;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -14,25 +11,22 @@ import static org.mockito.Mockito.*;
 
 class UserCreationHashingTest {
     private final UserRepo users = mock(UserRepo.class);
-    private final EntityManager entities = mock(EntityManager.class);
-    private final UserController controller = new UserController(users, entities);
+    private final UserService service = new UserService(users);
+    private final Organization organization = new Organization(1L);
     private final User actor = new User(1L, "Eng", "Ineer", "eng@example.com", null, null, null,
-            UserRole.CYBERSECURITY_ENGINEER, new Organization(1L));
+            UserRole.CYBERSECURITY_ENGINEER, organization);
 
     @Test
-    @SuppressWarnings("unchecked")
-    void assignsNextIdAndStoresAVerifiableHashNotThePlainPassword() {
-        TypedQuery<Long> maxIdQuery = mock(TypedQuery.class);
-        when(maxIdQuery.getSingleResult()).thenReturn(7L);
-        when(entities.createQuery(anyString(), eq(Long.class))).thenReturn(maxIdQuery);
-        UserController.NewUser request = new UserController.NewUser("New", "User",
-                "new@example.com", "s3cret-pass", UserRole.EMPLOYEE);
+    void leavesIdToTheDatabaseAndStoresAVerifiableHashNotThePlainPassword() {
+        when(users.save(any(User.class))).thenAnswer(call -> call.getArgument(0));
+        NewUser request = new NewUser("New", "User", "new@example.com", "s3cret-pass", UserRole.EMPLOYEE);
 
-        controller.createUser(request, actor);
+        service.create(request, actor);
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
-        verify(entities).persist(saved.capture());
-        assertEquals(8L, saved.getValue().getId(), "ID should be max(id)+1, assigned by the server");
+        verify(users).save(saved.capture());
+        assertNull(saved.getValue().getId(), "The database sequence assigns the ID, not the server code");
+        assertEquals(organization, saved.getValue().getOrganization());
         String storedHash = saved.getValue().getPasswordHash();
         assertNotNull(storedHash);
         assertNotEquals("s3cret-pass", storedHash);
@@ -42,9 +36,15 @@ class UserCreationHashingTest {
 
     @Test
     void rejectsBlankPassword() {
-        UserController.NewUser request = new UserController.NewUser("New", "User",
-                "new@example.com", "  ", UserRole.EMPLOYEE);
-        assertThrows(InvalidInputException.class, () -> controller.createUser(request, actor));
-        verify(entities, never()).persist(any());
+        NewUser request = new NewUser("New", "User", "new@example.com", "  ", UserRole.EMPLOYEE);
+        assertThrows(InvalidInputException.class, () -> service.create(request, actor));
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void rejectsMissingRole() {
+        NewUser request = new NewUser("New", "User", "new@example.com", "s3cret-pass", null);
+        assertThrows(InvalidInputException.class, () -> service.create(request, actor));
+        verify(users, never()).save(any());
     }
 }

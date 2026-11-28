@@ -1,10 +1,8 @@
 package com.dev.desktop.auth;
 
-import com.dev.desktop.user.UserRole;
-
+import com.dev.desktop.api.LoopbackServer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
-import com.dev.desktop.http.LoopbackServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

@@ -3,8 +3,6 @@ package com.dev.backend.training;
 import com.dev.backend.error.ConflictException;
 import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.error.NotFoundException;
-import com.dev.backend.repository.TrainingAssignmentRepo;
-import com.dev.backend.repository.TrainingRatingRepo;
 import com.dev.backend.user.User;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;

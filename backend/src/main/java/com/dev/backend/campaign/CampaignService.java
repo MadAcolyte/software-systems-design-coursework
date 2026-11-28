@@ -3,11 +3,10 @@ package com.dev.backend.campaign;
 import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.error.NotFoundException;
 import com.dev.backend.error.PermissionDeniedException;
-import com.dev.backend.repository.CampaignRepo;
-import com.dev.backend.repository.TemplateRepo;
-import com.dev.backend.repository.UserRepo;
 import com.dev.backend.template.PhishingTemplate;
+import com.dev.backend.template.TemplateRepo;
 import com.dev.backend.user.User;
+import com.dev.backend.user.UserRepo;
 import com.dev.backend.user.UserRole;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -118,7 +117,7 @@ public class CampaignService {
         if (id == null) {
             throw new InvalidInputException("Template ID is required");
         }
-        return templateRepo.findByIdAndCreatedBy_Organization_Id(id, actor.requireOrganizationId())
+        return templateRepo.findByIdAndCreatedBy_Organization_IdAndArchivedAtIsNull(id, actor.requireOrganizationId())
                 .orElseThrow(() -> new NotFoundException("Template not found"));
     }
 
@@ -126,8 +125,12 @@ public class CampaignService {
         if (id == null) {
             throw new InvalidInputException("User ID is required");
         }
-        return userRepo.findById(id)
+        User user = userRepo.findById(id)
                 .orElseThrow(() -> new NotFoundException("User not found"));
+        if (!user.isActive()) {
+            throw new InvalidInputException("User " + id + " is deactivated and cannot take part in a campaign");
+        }
+        return user;
     }
 
     private List<User> findTargets(List<Long> ids) {

@@ -3,10 +3,8 @@ package com.dev.backend.training;
 import com.dev.backend.error.ConflictException;
 import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.error.NotFoundException;
-import com.dev.backend.repository.TrainingAssignmentRepo;
-import com.dev.backend.repository.TrainingRepo;
-import com.dev.backend.repository.UserRepo;
 import com.dev.backend.user.User;
+import com.dev.backend.user.UserRepo;
 import com.dev.backend.user.UserRole;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,7 +42,7 @@ public class TrainingManagementService {
 
     /** Lists the active employees the analyst may assign a training to. */
     public List<EmployeeOption> listAssignableEmployees(User analyst) {
-        return users.findAllByOrganization_Id(analyst.requireOrganizationId()).stream()
+        return users.findAllByOrganization_IdAndDeactivatedAtIsNull(analyst.requireOrganizationId()).stream()
                 .filter(user -> user.getRole() == UserRole.EMPLOYEE)
                 .map(EmployeeOption::from)
                 .toList();
@@ -108,7 +106,7 @@ public class TrainingManagementService {
     }
 
     private User requireAssignableEmployee(User analyst, Long employeeId) {
-        User employee = users.findByIdAndOrganization_Id(employeeId, analyst.requireOrganizationId())
+        User employee = users.findByIdAndOrganization_IdAndDeactivatedAtIsNull(employeeId, analyst.requireOrganizationId())
                 .orElseThrow(() -> new NotFoundException("Employee not found: " + employeeId));
         if (employee.getRole() != UserRole.EMPLOYEE) {
             throw new InvalidInputException("An employee is required: " + employeeId);

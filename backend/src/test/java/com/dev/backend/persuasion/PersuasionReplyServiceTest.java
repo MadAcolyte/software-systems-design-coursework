@@ -5,15 +5,14 @@ import com.dev.backend.ai.ReplyRole;
 import com.dev.backend.campaign.Campaign;
 import com.dev.backend.campaign.CampaignOutcome;
 import com.dev.backend.campaign.CampaignResult;
-import com.dev.backend.conversation.ReplyConversation;
+import com.dev.backend.campaign.CampaignResultRepo;
 import com.dev.backend.email.IncomingEmail;
 import com.dev.backend.organization.Organization;
-import com.dev.backend.repository.CampaignResultRepo;
-import com.dev.backend.repository.ReplyConversationRepo;
 import com.dev.backend.template.PhishingTemplate;
 import com.dev.backend.tracking.TrackingLinks;
 import com.dev.backend.user.User;
 import com.dev.backend.user.UserRole;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -39,11 +38,16 @@ class PersuasionReplyServiceTest {
 
     private final CampaignResultRepo results = mock(CampaignResultRepo.class);
     private final ReplyConversationRepo conversations = mock(ReplyConversationRepo.class);
-    private final PersuasionProperties properties = new PersuasionProperties();
+    private final AiSettingsService aiSettings = mock(AiSettingsService.class);
     private final PersuasionReplyService service = new PersuasionReplyService(
-            results, conversations, properties, new TrackingLinks("http://localhost:8080"),
+            results, conversations, aiSettings, new TrackingLinks("http://localhost:8080"),
             Clock.fixed(now, ZoneOffset.UTC));
     private final CampaignResult result = sentResult("https://training.example.com/landing");
+
+    @BeforeEach
+    void organizationUsesItsOwnSettings() {
+        when(aiSettings.settingsFor(1L)).thenReturn(new AiSettings("gemini-org-1", 3, 4));
+    }
 
     @Test
     void recordsReplyAndBuildsContextWhenUnderCap() {
@@ -57,6 +61,7 @@ class PersuasionReplyServiceTest {
         assertTrue(prepared.isPresent());
         PreparedReply reply = prepared.get();
         assertEquals(1L, reply.organizationId());
+        assertEquals(4, reply.maxGenerationAttempts());
         assertEquals("it-support@example.com", reply.sender());
         assertEquals("3@example.com", reply.recipient());
         assertEquals("Reset your password", reply.subject());
@@ -64,6 +69,7 @@ class PersuasionReplyServiceTest {
         assertEquals("<in-1>", reply.inReplyToMessageId());
 
         PersuasionContext context = reply.context();
+        assertEquals("gemini-org-1", context.model());
         assertEquals("it-support@example.com", context.personaName());
         assertEquals("http://localhost:8080/landing/tok-1", context.trainingLink());
         assertEquals(1, context.history().size());
@@ -85,7 +91,7 @@ class PersuasionReplyServiceTest {
 
     @Test
     void recordsTargetButDoesNotAnswerWhenCapReached() {
-        properties.setMaxReplies(1);
+        when(aiSettings.settingsFor(1L)).thenReturn(new AiSettings("gemini-org-1", 1, 4));
         ReplyConversation conversation = new ReplyConversation(result);
         conversation.recordAiReply("ai-1", "Please click", sentAt.plusSeconds(5));
         when(results.findById(RESULT_ID)).thenReturn(Optional.of(result));

@@ -1,86 +1,48 @@
 package com.dev.backend.template;
 
-import com.dev.backend.error.NotFoundException;
-import com.dev.backend.repository.TemplateRepo;
 import com.dev.backend.user.User;
-import jakarta.persistence.EntityManager;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
 import java.util.List;
 
+/** HTTP mapping for template administration; the rules live in {@link TemplateService}. */
 @RestController
 @PreAuthorize("hasAuthority('CYBERSECURITY_ENGINEER')")
 public class PhishingTemplateController {
-    private final TemplateRepo templates;
-    private final EntityManager entities;
+    private final TemplateService templateService;
 
-    public PhishingTemplateController(TemplateRepo templates, EntityManager entities) {
-        this.templates = templates;
-        this.entities = entities;
+    public PhishingTemplateController(TemplateService templateService) {
+        this.templateService = templateService;
     }
 
     @GetMapping("/templates")
     @PreAuthorize("hasAnyAuthority('CYBERSECURITY_ENGINEER','CYBERSECURITY_MANAGER')")
     public List<TemplateResponse> getAllTemplates(@AuthenticationPrincipal User actor) {
-        return templates.findAllByCreatedBy_Organization_Id(actor.requireOrganizationId()).stream()
-                .map(TemplateResponse::from).toList();
+        return templateService.templatesOf(actor).stream().map(TemplateResponse::from).toList();
     }
 
     @GetMapping("/templates/{id}")
     @PreAuthorize("hasAnyAuthority('CYBERSECURITY_ENGINEER','CYBERSECURITY_MANAGER')")
     public TemplateResponse getTemplateById(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
-        return TemplateResponse.from(findTemplate(id, actor));
+        return TemplateResponse.from(templateService.find(id, actor));
     }
-
-    private PhishingTemplate findTemplate(Long id, User actor) {
-        return templates.findByIdAndCreatedBy_Organization_Id(id, actor.requireOrganizationId())
-                .orElseThrow(() -> new NotFoundException("Template not found"));
-    }
-
-    /** The ID is assigned by the server, not supplied by the client. */
-    public record TemplateRequest(String name, String description, String subject, String bodyHtml,
-                                  String landingPageUrl, TemplateDifficulty difficulty) {}
 
     @PostMapping("/templates")
-    @Transactional
     public TemplateResponse createTemplate(@RequestBody TemplateRequest request, @AuthenticationPrincipal User actor) {
-        actor.requireOrganizationId();
-        Instant now = Instant.now();
-        PhishingTemplate template = new PhishingTemplate(nextTemplateId(), request.name(), request.description(),
-                request.subject(), request.bodyHtml(), request.landingPageUrl(), request.difficulty(), now, now, actor);
-        entities.persist(template);
-        return TemplateResponse.from(template);
-    }
-
-    private long nextTemplateId() {
-        return entities.createQuery("select coalesce(max(t.id), 0) from PhishingTemplate t", Long.class)
-                .getSingleResult() + 1;
+        return TemplateResponse.from(templateService.create(request, actor));
     }
 
     @PutMapping("/templates/{id}")
-    @Transactional
     public TemplateResponse updateTemplate(@PathVariable("id") Long id, @RequestBody TemplateRequest edit,
                                            @AuthenticationPrincipal User actor) {
-        PhishingTemplate template = findTemplate(id, actor);
-        template.setName(edit.name());
-        template.setDescription(edit.description());
-        template.setSubject(edit.subject());
-        template.setBodyHtml(edit.bodyHtml());
-        template.setLandingPageUrl(edit.landingPageUrl());
-        template.setDifficulty(edit.difficulty());
-        template.setUpdatedAt(Instant.now());
-        return TemplateResponse.from(template);
+        return TemplateResponse.from(templateService.update(id, edit, actor));
     }
 
+    /** Kept as DELETE so existing clients work; the template is archived, not removed. */
     @DeleteMapping("/templates/{id}")
-    @Transactional
-    public TemplateResponse deleteTemplate(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
-        PhishingTemplate template = findTemplate(id, actor);
-        templates.delete(template);
-        return TemplateResponse.from(template);
+    public TemplateResponse archiveTemplate(@PathVariable("id") Long id, @AuthenticationPrincipal User actor) {
+        return TemplateResponse.from(templateService.archive(id, actor));
     }
 }

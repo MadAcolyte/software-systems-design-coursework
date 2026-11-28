@@ -1,14 +1,14 @@
 package com.dev.backend.report;
 
+import com.dev.backend.campaign.CampaignRepo;
 import com.dev.backend.campaign.CampaignStatus;
-import com.dev.backend.email.IncomingEmail;
 import com.dev.backend.email.InboxReadException;
+import com.dev.backend.email.IncomingEmail;
 import com.dev.backend.gmail.GmailConnection;
 import com.dev.backend.gmail.GmailConnectionPurpose;
+import com.dev.backend.gmail.GmailConnectionRepo;
 import com.dev.backend.gmail.ReportInboxReader;
 import com.dev.backend.organization.Organization;
-import com.dev.backend.repository.CampaignRepo;
-import com.dev.backend.repository.GmailConnectionRepo;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

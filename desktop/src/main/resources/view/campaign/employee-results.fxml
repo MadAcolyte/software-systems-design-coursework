@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dev.desktop.campaign.results.EmployeeResultsController" fx:id="resultsRoot"
+      spacing="14" prefWidth="1040" prefHeight="680" minWidth="0" minHeight="0"
+      styleClass="page">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <VBox spacing="4" HBox.hgrow="ALWAYS">
+            <Label text="My Results" styleClass="page-title"/>
+            <Label text="Phishing simulations you took part in. A result appears once you reported or clicked the email, or when the simulation has ended."
+                   wrapText="true" styleClass="page-subtitle"/>
+        </VBox>
+        <Button text="Refresh" onAction="#refresh"/>
+    </HBox>
+    <Label fx:id="resultCount" styleClass="count-label" text="0 simulation results"/>
+    <TableView fx:id="resultsTable" minHeight="200" VBox.vgrow="ALWAYS">
+        <placeholder><Label text="You have no simulation results yet."/></placeholder>
+        <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+        <columns>
+            <TableColumn fx:id="campaignColumn" text="SIMULATION" prefWidth="320"/>
+            <TableColumn fx:id="receivedColumn" text="RECEIVED" prefWidth="160"/>
+            <TableColumn fx:id="outcomeColumn" text="RESULT" prefWidth="220"/>
+            <TableColumn fx:id="decidedColumn" text="DECIDED" prefWidth="160"/>
+        </columns>
+    </TableView>
+    <Label fx:id="message" wrapText="true" styleClass="status-message"/>
+</VBox>

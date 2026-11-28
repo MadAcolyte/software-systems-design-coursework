@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dev.desktop.campaign.analyst.AnalystCampaignsController" fx:id="analystRoot"
+      id="assignedSimulationsRoot" spacing="14" prefWidth="1040" prefHeight="680"
+      minWidth="0" minHeight="0" styleClass="page">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <Label text="Assigned simulations" styleClass="page-title"/>
+    <Label text="Run the campaigns assigned to you and send their emails." wrapText="true"
+           styleClass="page-subtitle"/>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label fx:id="campaignCount" styleClass="count-label" text="0 assigned campaigns" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+        <Button text="Refresh" onAction="#refresh"/>
+    </HBox>
+    <TableView fx:id="campaignsTable" prefHeight="240" minHeight="160" VBox.vgrow="ALWAYS">
+        <placeholder><Label text="No campaigns are assigned to you."/></placeholder>
+        <columns>
+            <TableColumn fx:id="nameColumn" text="CAMPAIGN" prefWidth="200"/>
+            <TableColumn fx:id="templateColumn" text="TEMPLATE" prefWidth="170"/>
+            <TableColumn fx:id="statusColumn" text="STATUS" prefWidth="110"/>
+            <TableColumn fx:id="targetCountColumn" text="EMPLOYEES" prefWidth="95"/>
+            <TableColumn fx:id="createdColumn" text="CREATED" prefWidth="150"/>
+            <TableColumn fx:id="completedColumn" text="COMPLETED" prefWidth="150"/>
+        </columns>
+    </TableView>
+    <FlowPane hgap="8" vgap="8">
+        <Button fx:id="startButton" text="Start" onAction="#startCampaign"/>
+        <Button fx:id="pauseButton" text="Pause" onAction="#pauseCampaign"/>
+        <Button fx:id="resumeButton" text="Resume" onAction="#resumeCampaign"/>
+        <Button fx:id="completeButton" text="Complete" onAction="#completeCampaign"/>
+    </FlowPane>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <TextField fx:id="senderField" promptText="Sender: the connected Gmail address or its verified alias"
+                   HBox.hgrow="ALWAYS"/>
+        <Button styleClass="button-primary" fx:id="sendButton" text="Send emails" onAction="#sendEmails"/>
+    </HBox>
+    <Label text="Emails can be sent while a campaign is active. Each employee is emailed at most once."
+           wrapText="true" styleClass="hint"/>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label text="Deliveries" styleClass="section-title" HBox.hgrow="ALWAYS"
+               maxWidth="Infinity"/>
+        <Button text="Refresh deliveries" onAction="#refreshDeliveries"/>
+    </HBox>
+    <TableView fx:id="deliveriesTable" prefHeight="180" minHeight="120">
+        <columnResizePolicy>
+            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+        </columnResizePolicy>
+        <placeholder><Label text="No emails have been queued for the selected campaign."/></placeholder>
+        <columns>
+            <TableColumn fx:id="recipientColumn" text="RECIPIENT" prefWidth="320"/>
+            <TableColumn fx:id="deliveryStatusColumn" text="DELIVERY" prefWidth="140"/>
+            <TableColumn fx:id="sentAtColumn" text="SENT (Europe/Vilnius)" prefWidth="200"/>
+        </columns>
+    </TableView>
+    <Label fx:id="message" wrapText="true" minHeight="-Infinity" styleClass="status-message"/>
+</VBox>

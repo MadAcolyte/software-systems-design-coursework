@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dev.desktop.campaign.manager.ManagerCampaignsController" fx:id="managerRoot"
+      id="simulationAssignmentsRoot" spacing="14" prefWidth="1040" prefHeight="680"
+      minWidth="0" minHeight="0" styleClass="page">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <Label text="Simulation assignments" styleClass="page-title"/>
+    <Label text="Create campaigns, choose employees and assign an analyst." wrapText="true"
+           styleClass="page-subtitle"/>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <TextField fx:id="campaignSearch" promptText="Search campaigns, templates or analysts" HBox.hgrow="ALWAYS"/>
+        <ComboBox fx:id="statusFilter" prefWidth="160"/>
+        <Button text="Refresh" onAction="#refresh"/>
+    </HBox>
+    <FlowPane hgap="8" vgap="8">
+        <Button styleClass="button-primary" text="New assignment" onAction="#newCampaign"/>
+        <Button fx:id="editButton" text="Edit draft" onAction="#editCampaign"/>
+        <Button styleClass="button-danger" fx:id="deleteButton" text="Delete" onAction="#deleteCampaign"/>
+    </FlowPane>
+    <Label text="Edit drafts; delete drafts or completed campaigns. The assigned analyst runs campaigns."
+           wrapText="true" styleClass="hint"/>
+    <Label fx:id="campaignCount" styleClass="count-label" text="0 campaigns"/>
+    <TableView fx:id="campaignsTable" prefHeight="280" minHeight="180" VBox.vgrow="ALWAYS">
+        <placeholder><Label text="No campaigns match the current filters."/></placeholder>
+        <columns>
+            <TableColumn fx:id="nameColumn" text="CAMPAIGN" prefWidth="170"/>
+            <TableColumn fx:id="templateColumn" text="TEMPLATE" prefWidth="145"/>
+            <TableColumn fx:id="analystColumn" text="ANALYST" prefWidth="210"/>
+            <TableColumn fx:id="statusColumn" text="STATUS" prefWidth="100"/>
+            <TableColumn fx:id="targetCountColumn" text="EMPLOYEES" prefWidth="95"/>
+            <TableColumn fx:id="createdColumn" text="CREATED" prefWidth="140"/>
+            <TableColumn fx:id="completedColumn" text="COMPLETED" prefWidth="140"/>
+        </columns>
+    </TableView>
+    <Label fx:id="message" wrapText="true" minHeight="-Infinity" styleClass="status-message"/>
+</VBox>

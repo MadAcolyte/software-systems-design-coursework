@@ -3,10 +3,8 @@ package com.dev.backend.persuasion;
 import com.dev.backend.ai.PersuasionContext;
 import com.dev.backend.ai.PersuasionTurn;
 import com.dev.backend.campaign.CampaignResult;
-import com.dev.backend.conversation.ReplyConversation;
+import com.dev.backend.campaign.CampaignResultRepo;
 import com.dev.backend.email.IncomingEmail;
-import com.dev.backend.repository.CampaignResultRepo;
-import com.dev.backend.repository.ReplyConversationRepo;
 import com.dev.backend.tracking.TrackingLinks;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,21 +23,21 @@ import java.util.Optional;
 public class PersuasionReplyService {
     private final CampaignResultRepo results;
     private final ReplyConversationRepo conversations;
-    private final PersuasionProperties properties;
+    private final AiSettingsService aiSettings;
     private final TrackingLinks trackingLinks;
     private final Clock clock;
 
     @Autowired
     public PersuasionReplyService(CampaignResultRepo results, ReplyConversationRepo conversations,
-                                  PersuasionProperties properties, TrackingLinks trackingLinks) {
-        this(results, conversations, properties, trackingLinks, Clock.systemUTC());
+                                  AiSettingsService aiSettings, TrackingLinks trackingLinks) {
+        this(results, conversations, aiSettings, trackingLinks, Clock.systemUTC());
     }
 
     PersuasionReplyService(CampaignResultRepo results, ReplyConversationRepo conversations,
-                           PersuasionProperties properties, TrackingLinks trackingLinks, Clock clock) {
+                           AiSettingsService aiSettings, TrackingLinks trackingLinks, Clock clock) {
         this.results = results;
         this.conversations = conversations;
-        this.properties = properties;
+        this.aiSettings = aiSettings;
         this.trackingLinks = trackingLinks;
         this.clock = clock;
     }
@@ -48,7 +46,7 @@ public class PersuasionReplyService {
      * Records the incoming reply and, unless it was already seen or the loop should stop, returns
      * what the worker needs to generate and send the next AI answer.
      * Returns empty when the message was already processed, had no text, the participant already has a
-     * final outcome, the template has no training link, or the reply cap has been reached.
+     * final outcome, the template has no training link, or the organization's reply cap has been reached.
      */
     @Transactional
     public Optional<PreparedReply> recordReplyAndPrepare(Long resultId, IncomingEmail inbound) {
@@ -69,22 +67,25 @@ public class PersuasionReplyService {
         String trainingLink = result.getTrackingToken() == null
                 ? null
                 : trackingLinks.linkForToken(result.getTrackingToken());
+        long organizationId = result.getCampaign().getOrganization().getId();
+        AiSettings settings = aiSettings.settingsFor(organizationId);
         // A participant who already clicked or reported has a final outcome: keep their message, stop the AI.
         if (result.hasFinalOutcome() || isBlank(trainingLink)
-                || !conversation.canReplyAgain(properties.getMaxReplies())) {
+                || !conversation.canReplyAgain(settings.maxReplies())) {
             conversations.save(conversation);
             return Optional.empty();
         }
 
         PreparedReply prepared = new PreparedReply(
-                result.getCampaign().getOrganization().getId(),
+                organizationId,
+                settings.maxGenerationAttempts(),
                 result.getSenderEmail(),
                 result.getRecipientEmail(),
                 result.getEmailSubject(),
                 inbound.threadId(),
                 inbound.rfcMessageId(),
                 conversation.getId(),
-                buildContext(result, conversation, trainingLink));
+                buildContext(settings.geminiModel(), result, conversation, trainingLink));
         conversations.save(conversation);
         return Optional.of(prepared);
     }
@@ -96,9 +97,10 @@ public class PersuasionReplyService {
         conversation.recordAiReply(sentMessageId, text, clock.instant());
     }
 
-    private static PersuasionContext buildContext(CampaignResult result, ReplyConversation conversation,
-                                                  String trainingLink) {
+    private static PersuasionContext buildContext(String model, CampaignResult result,
+                                                  ReplyConversation conversation, String trainingLink) {
         return new PersuasionContext(
+                model,
                 result.getSenderEmail(),
                 result.getEmailSubject(),
                 result.getEmailBodyHtml(),

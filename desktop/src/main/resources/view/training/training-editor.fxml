@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dev.desktop.training.TrainingEditorController" fx:id="editorRoot"
+      spacing="12" prefWidth="460" minWidth="0">
+    <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+    <Label text="Enter the training details. A title and either learning content or a material URL are required."
+           wrapText="true" styleClass="page-subtitle"/>
+    <VBox fx:id="formFields" spacing="8">
+        <Label text="Title *" labelFor="$titleField"/>
+        <TextField fx:id="titleField" promptText="Training title"/>
+        <Label text="Description" labelFor="$descriptionArea"/>
+        <TextArea fx:id="descriptionArea" wrapText="true" prefHeight="60"
+                  promptText="Short description shown to employees"/>
+        <Label text="Learning content" labelFor="$contentArea"/>
+        <TextArea fx:id="contentArea" wrapText="true" prefHeight="120"
+                  promptText="The text employees read to complete the training"/>
+        <Label text="Material URL" labelFor="$materialUrlField"/>
+        <TextField fx:id="materialUrlField" promptText="https://example.com/material"/>
+    </VBox>
+    <Label fx:id="editorMessage" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"
+           styleClass="error-message"/>
+</VBox>

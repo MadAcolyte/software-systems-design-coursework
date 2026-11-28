@@ -1,8 +1,7 @@
 package com.dev.backend.gmail;
 
-import com.dev.backend.repository.GmailConnectionRepo;
-import com.dev.backend.repository.UserRepo;
 import com.dev.backend.user.User;
+import com.dev.backend.user.UserRepo;
 import com.dev.backend.user.UserRole;
 import com.google.api.client.auth.oauth2.TokenResponseException;
 import com.google.api.client.googleapis.auth.oauth2.GoogleAuthorizationCodeFlow;
@@ -115,7 +114,8 @@ public class GmailOAuthService {
     /** The user who started the attempt must still be an engineer of the same organization. */
     private User findInitiatingEngineer(PendingAuthorizations.Attempt attempt) {
         User actor = users.findById(attempt.userId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Initiating user no longer exists"));
+                .filter(User::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Initiating user no longer exists or was deactivated"));
         requireEngineer(actor);
         if (!attempt.organizationId().equals(actor.getOrganization().getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Initiating user's organization changed");

@@ -1,7 +1,7 @@
 package com.dev.backend.auth;
 
-import com.dev.backend.repository.UserRepo;
 import com.dev.backend.user.User;
+import com.dev.backend.user.UserRepo;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;

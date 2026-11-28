@@ -25,7 +25,6 @@ class GeminiClient {
 
     private final HttpTransport transport;
     private final String endpointBase;
-    private final String model;
     private final String apiKey;
 
     @Autowired
@@ -36,24 +35,24 @@ class GeminiClient {
     GeminiClient(GeminiProperties properties, HttpTransport transport) {
         this.transport = transport;
         this.endpointBase = trimTrailingSlash(properties.getBaseUrl());
-        this.model = properties.getModel();
         this.apiKey = properties.getApiKey();
     }
 
     /**
+     * @param model the Gemini model the calling organization chose
      * @return the stripped text of the model's first candidate; never null or blank
      * @throws AiReplyUnavailableException if Gemini could not be reached or returned no text
      */
-    String generateText(String systemInstruction, String userText) {
+    String generateText(String model, String systemInstruction, String userText) {
         requireApiKey();
-        GeminiResponse response = call(GeminiRequest.from(systemInstruction, userText));
+        GeminiResponse response = call(model, GeminiRequest.from(systemInstruction, userText));
         return requireText(response);
     }
 
-    private GeminiResponse call(GeminiRequest body) {
+    private GeminiResponse call(String model, GeminiRequest body) {
         try {
             HttpRequest request = transport.createRequestFactory()
-                    .buildPostRequest(generateContentUrl(), new JsonHttpContent(JSON, body));
+                    .buildPostRequest(generateContentUrl(model), new JsonHttpContent(JSON, body));
             request.getHeaders().set("x-goog-api-key", apiKey);
             applyRequestSettings(request);
 
@@ -72,7 +71,7 @@ class GeminiClient {
         }
     }
 
-    private GenericUrl generateContentUrl() {
+    private GenericUrl generateContentUrl(String model) {
         return new GenericUrl(endpointBase + "/models/" + model + ":generateContent");
     }
 

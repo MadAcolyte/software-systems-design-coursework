@@ -14,29 +14,28 @@ class CredentialVerifierTest {
     @Test
     void acceptsCorrectPasswordWithoutChangingInput() {
         char[] password = "correct-password".toCharArray();
-        assertEquals(LoginResult.SUCCESS, VERIFIER.verify(user(HASH), password));
+        assertTrue(VERIFIER.matches(user(HASH), password));
         assertArrayEquals("correct-password".toCharArray(), password);
     }
 
     @Test
     void rejectsIncorrectAndInvalidPasswords() {
         User user = user(HASH);
-        assertEquals(LoginResult.INVALID_CREDENTIALS, VERIFIER.verify(user, "wrong".toCharArray()));
-        assertEquals(LoginResult.INVALID_CREDENTIALS, VERIFIER.verify(user, null));
-        assertEquals(LoginResult.INVALID_CREDENTIALS, VERIFIER.verify(user, new char[0]));
-        assertEquals(LoginResult.INVALID_CREDENTIALS, VERIFIER.verify(user, new char[1025]));
+        assertFalse(VERIFIER.matches(user, "wrong".toCharArray()));
+        assertFalse(VERIFIER.matches(user, null));
+        assertFalse(VERIFIER.matches(user, new char[0]));
+        assertFalse(VERIFIER.matches(user, new char[1025]));
     }
 
     @Test
     void missingUserCannotLoginEvenWithDummyPassword() {
-        assertEquals(LoginResult.INVALID_CREDENTIALS,
-                VERIFIER.verify(null, "dummy-password-not-for-login".toCharArray()));
+        assertFalse(VERIFIER.matches(null, "dummy-password-not-for-login".toCharArray()));
     }
 
     @Test
     void rejectsMissingOrMalformedStoredHash() {
-        assertEquals(LoginResult.INVALID_CREDENTIALS, VERIFIER.verify(user(null), "password".toCharArray()));
-        assertEquals(LoginResult.INVALID_CREDENTIALS, VERIFIER.verify(user("invalid"), "password".toCharArray()));
+        assertFalse(VERIFIER.matches(user(null), "password".toCharArray()));
+        assertFalse(VERIFIER.matches(user("invalid"), "password".toCharArray()));
     }
 
     @Test

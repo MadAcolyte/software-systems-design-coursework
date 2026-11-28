@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
+import com.dev.backend.persistence.SequenceOrAssignedId;
 import com.dev.backend.user.User;
 
 import java.time.Instant;
@@ -21,6 +22,7 @@ import java.time.Instant;
 @Getter
 public class PhishingTemplate {
     @Id
+    @SequenceOrAssignedId(sequenceName = "phishing_templates_seq")
     private Long id;
     @Setter
     private String name;
@@ -42,8 +44,27 @@ public class PhishingTemplate {
     @ManyToOne
     @JoinColumn(name = "created_by_id")
     private User createdBy;
+    /**
+     * When the template was archived; empty while in use. A nullable timestamp, so rows that existed
+     * before this column was added stay in use.
+     */
+    private Instant archivedAt;
 
     protected PhishingTemplate() {
+    }
+
+    public boolean isArchived() {
+        return archivedAt != null;
+    }
+
+    /**
+     * Withdraws the template from new campaigns while keeping the row, because existing campaigns
+     * refer to it and must stay available as evidence.
+     */
+    public void archive(Instant now) {
+        if (!isArchived()) {
+            archivedAt = now;
+        }
     }
 
     public PhishingTemplate(Long id, String name, String description, String subject,

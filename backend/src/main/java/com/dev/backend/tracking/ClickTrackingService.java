@@ -1,6 +1,6 @@
 package com.dev.backend.tracking;
 
-import com.dev.backend.repository.CampaignResultRepo;
+import com.dev.backend.campaign.CampaignResultRepo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

@@ -1,10 +1,10 @@
 package com.dev.desktop.auth;
 
-import com.dev.desktop.Constants;
-import com.dev.desktop.http.ApiErrorMessages;
-import com.dev.desktop.http.ApiException;
-import com.dev.desktop.http.ApiHttpClient;
-import com.dev.desktop.http.HttpMethod;
+import com.dev.desktop.api.ApiErrorMessages;
+import com.dev.desktop.api.ApiException;
+import com.dev.desktop.api.ApiHttpClient;
+import com.dev.desktop.api.HttpMethod;
+import com.dev.desktop.api.HttpStatus;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -15,13 +15,10 @@ import java.time.Instant;
 /**
  * Sends JSON requests as the signed-in user and turns every failure into a message the UI may show:
  * an expired session or a 401 becomes {@link AuthenticationException}, other failures {@link ApiException}.
+ * Every feature's API client sends its requests through this class.
  * Blocking; call outside the JavaFX application thread.
  */
 public final class SessionApiClient {
-    private static final int HTTP_FORBIDDEN = 403;
-    private static final int HTTP_NOT_FOUND = 404;
-    private static final int HTTP_CONFLICT = 409;
-
     private final ApiHttpClient http;
     private final ApiErrorMessages messages;
     private final ObjectMapper mapper = new ObjectMapper();
@@ -40,7 +37,7 @@ public final class SessionApiClient {
     /** Like a GET {@link #request}, but returns null for 404 so the caller can tell "absent" from "failed". */
     public JsonNode getOrNull(LoginSession session, String path) throws IOException, InterruptedException {
         HttpResponse<String> response = send(session, path, HttpMethod.GET, null);
-        if (response.statusCode() == HTTP_NOT_FOUND) {
+        if (response.statusCode() == HttpStatus.NOT_FOUND) {
             return null;
         }
         return decode(response);
@@ -50,7 +47,7 @@ public final class SessionApiClient {
             throws IOException, InterruptedException {
         // An expired token would only earn a 401, so stop before the request leaves the desktop.
         if (!session.expiresAt().isAfter(Instant.now())) {
-            throw new AuthenticationException(Constants.SESSION_EXPIRED);
+            throw new AuthenticationException(ApiErrorMessages.SESSION_EXPIRED);
         }
         return http.sendAuthenticated(path, method, body, session.accessToken());
     }
@@ -58,16 +55,16 @@ public final class SessionApiClient {
     /** @throws AuthenticationException for 401; {@link ApiException} for every other failure */
     private JsonNode decode(HttpResponse<String> response) throws IOException {
         int status = response.statusCode();
-        if (status >= 200 && status < 300) {
+        if (HttpStatus.isSuccess(status)) {
             return parse(response.body());
         }
         // Use known messages; a server error body may contain internal details.
         throw switch (status) {
-            case Constants.HTTP_UNAUTHORIZED -> new AuthenticationException(Constants.SESSION_EXPIRED);
-            case Constants.HTTP_BAD_REQUEST -> new ApiException(messages.invalidInput());
-            case HTTP_FORBIDDEN -> new ApiException(messages.accessDenied());
-            case HTTP_NOT_FOUND -> new ApiException(messages.notFound());
-            case HTTP_CONFLICT -> new ApiException(messages.conflict());
+            case HttpStatus.UNAUTHORIZED -> new AuthenticationException(ApiErrorMessages.SESSION_EXPIRED);
+            case HttpStatus.BAD_REQUEST -> new ApiException(messages.invalidInput());
+            case HttpStatus.FORBIDDEN -> new ApiException(messages.accessDenied());
+            case HttpStatus.NOT_FOUND -> new ApiException(messages.notFound());
+            case HttpStatus.CONFLICT -> new ApiException(messages.conflict());
             default -> new ApiException(ApiErrorMessages.REQUEST_FAILED);
         };
     }

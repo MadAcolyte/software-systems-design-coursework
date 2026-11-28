@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dev.desktop.templates.TemplateEditorController" fx:id="editorRoot"
+      spacing="12" prefWidth="520" minWidth="0">
+    <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+    <Label text="Enter the template details. The ID is assigned automatically." wrapText="true"
+           styleClass="page-subtitle"/>
+    <ScrollPane fitToWidth="true" prefHeight="420" minHeight="240" VBox.vgrow="ALWAYS">
+        <VBox fx:id="formFields" spacing="8">
+            <Label text="Name" labelFor="$nameField"/>
+            <TextField fx:id="nameField" promptText="Template name"/>
+            <Label text="Difficulty" labelFor="$difficultyComboBox"/>
+            <ComboBox fx:id="difficultyComboBox" maxWidth="Infinity" promptText="Select difficulty"/>
+            <Label text="Subject" labelFor="$subjectField"/>
+            <TextField fx:id="subjectField" promptText="Email subject line"/>
+            <Label text="Landing page URL" labelFor="$landingField"/>
+            <TextField fx:id="landingField" promptText="https://example.com/landing"/>
+            <Label text="Description" labelFor="$descriptionArea"/>
+            <TextArea fx:id="descriptionArea" prefRowCount="2" wrapText="true" promptText="Short description"/>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Email HTML"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Import HTML…" onAction="#importHtml"/>
+            </HBox>
+            <TextArea fx:id="bodyHtmlArea" prefRowCount="9" wrapText="true"
+                      promptText="Paste HTML or use Import HTML…"/>
+        </VBox>
+    </ScrollPane>
+    <Label fx:id="editorMessage" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"
+           styleClass="error-message"/>
+</VBox>

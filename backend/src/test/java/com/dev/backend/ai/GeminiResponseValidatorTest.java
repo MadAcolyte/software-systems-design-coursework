@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GeminiResponseValidatorTest {
     private static final String LINK = "https://training.example.com/landing?t=abc";
     private static final PersuasionContext CONTEXT = new PersuasionContext(
+            "gemini-2.5-flash",
             "IT Helpdesk",
             "Password expiry notice",
             "Your password expires today. Reset it to keep access.",

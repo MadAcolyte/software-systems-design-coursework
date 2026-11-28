@@ -1,6 +1,5 @@
 package com.dev.backend.gmail;
 
-import com.dev.backend.repository.GmailConnectionRepo;
 import com.google.api.client.googleapis.auth.oauth2.GoogleRefreshTokenRequest;
 import com.google.api.client.googleapis.auth.oauth2.GoogleTokenResponse;
 import com.google.api.client.auth.oauth2.TokenResponseException;

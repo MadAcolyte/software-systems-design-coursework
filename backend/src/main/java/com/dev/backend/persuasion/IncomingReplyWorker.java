@@ -5,13 +5,13 @@ import com.dev.backend.ai.AiReplyValidator;
 import com.dev.backend.ai.PersuasionContext;
 import com.dev.backend.ai.ReplyVerdict;
 import com.dev.backend.campaign.CampaignResult;
+import com.dev.backend.campaign.CampaignResultRepo;
 import com.dev.backend.campaign.CampaignStatus;
 import com.dev.backend.email.IncomingEmail;
 import com.dev.backend.email.OutgoingEmail;
 import com.dev.backend.email.SentMessage;
 import com.dev.backend.gmail.GmailSender;
 import com.dev.backend.gmail.GmailThreadReader;
-import com.dev.backend.repository.CampaignResultRepo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -36,19 +36,16 @@ public class IncomingReplyWorker {
     private final AiReplyGenerator aiReplyGenerator;
     private final AiReplyValidator aiReplyValidator;
     private final GmailSender gmailSender;
-    private final PersuasionProperties properties;
 
     public IncomingReplyWorker(CampaignResultRepo results, GmailThreadReader threadReader,
                                PersuasionReplyService persuasion, AiReplyGenerator aiReplyGenerator,
-                               AiReplyValidator aiReplyValidator, GmailSender gmailSender,
-                               PersuasionProperties properties) {
+                               AiReplyValidator aiReplyValidator, GmailSender gmailSender) {
         this.results = results;
         this.threadReader = threadReader;
         this.persuasion = persuasion;
         this.aiReplyGenerator = aiReplyGenerator;
         this.aiReplyValidator = aiReplyValidator;
         this.gmailSender = gmailSender;
-        this.properties = properties;
     }
 
     @Scheduled(fixedDelayString = "${persuasion.poll-interval-ms:30000}")
@@ -86,7 +83,7 @@ public class IncomingReplyWorker {
         if (prepared == null) {
             return;
         }
-        Optional<String> replyText = composeApprovedReply(resultId, prepared.context());
+        Optional<String> replyText = composeApprovedReply(resultId, prepared);
         if (replyText.isEmpty()) {
             return;
         }
@@ -95,11 +92,12 @@ public class IncomingReplyWorker {
     }
 
     /**
-     * Generates replies until one is approved or the attempts run out. A failing review throws and so
-     * stops the round: an unreviewed reply is never sent.
+     * Generates replies until one is approved or the organization's attempts run out. A failing review
+     * throws and so stops the round: an unreviewed reply is never sent.
      */
-    private Optional<String> composeApprovedReply(Long resultId, PersuasionContext context) {
-        for (int attempt = 1; attempt <= properties.getMaxGenerationAttempts(); attempt++) {
+    private Optional<String> composeApprovedReply(Long resultId, PreparedReply prepared) {
+        PersuasionContext context = prepared.context();
+        for (int attempt = 1; attempt <= prepared.maxGenerationAttempts(); attempt++) {
             String reply = aiReplyGenerator.composeReply(context);
             ReplyVerdict verdict = aiReplyValidator.validate(context, reply);
             if (verdict.approved()) {

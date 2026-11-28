@@ -43,7 +43,7 @@ public class GeminiResponseValidator implements AiReplyValidator {
         if (violation.isPresent()) {
             return ReplyVerdict.reject(violation.get());
         }
-        return parseVerdict(gemini.generateText(REVIEW_INSTRUCTION, reviewRequest(context, reply)));
+        return parseVerdict(gemini.generateText(context.model(), REVIEW_INSTRUCTION, reviewRequest(context, reply)));
     }
 
     private static String reviewRequest(PersuasionContext context, String reply) {

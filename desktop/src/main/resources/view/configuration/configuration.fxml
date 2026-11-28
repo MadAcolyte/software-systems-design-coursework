@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dev.desktop.configuration.ConfigurationController" fx:id="configRoot"
+      id="engineerConfigRoot" spacing="16" prefWidth="880" prefHeight="680"
+      minWidth="0" minHeight="0" styleClass="page">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <VBox spacing="4" HBox.hgrow="ALWAYS">
+            <Label text="Configuration" styleClass="page-title"/>
+            <Label text="Manage the Gmail mailboxes and the Gemini AI used by simulations." wrapText="true"
+                   styleClass="page-subtitle"/>
+        </VBox>
+        <Button text="Refresh" onAction="#refresh"/>
+    </HBox>
+
+    <VBox spacing="12" styleClass="card">
+        <Label text="Gmail connections" styleClass="card-title"/>
+        <Label text="SENDER delivers campaign emails and holds reply threads; REPORTS receives forwarded phishing reports."
+               wrapText="true" styleClass="hint"/>
+        <GridPane hgap="12" vgap="10">
+            <columnConstraints>
+                <ColumnConstraints minWidth="110" prefWidth="130"/>
+                <ColumnConstraints minWidth="150" prefWidth="170"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
+            <Label text="Sender mailbox" styleClass="subsection-title"
+                   GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <Label fx:id="senderStatusLabel" text="Unknown"
+                   GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+            <HBox spacing="8" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                <Button fx:id="senderConnectButton" text="Connect" onAction="#connectSender"/>
+                <Button styleClass="button-danger" fx:id="senderDisconnectButton" text="Disconnect" onAction="#disconnectSender"/>
+            </HBox>
+            <Label text="Reports mailbox" styleClass="subsection-title"
+                   GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+            <Label fx:id="reportsStatusLabel" text="Unknown"
+                   GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+            <HBox spacing="8" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                <Button fx:id="reportsConnectButton" text="Connect" onAction="#connectReports"/>
+                <Button styleClass="button-danger" fx:id="reportsDisconnectButton" text="Disconnect" onAction="#disconnectReports"/>
+            </HBox>
+        </GridPane>
+        <Label text="Connect opens a Google sign-in page in your browser; finish there, then Refresh."
+               wrapText="true" styleClass="hint"/>
+    </VBox>
+
+    <VBox spacing="12" styleClass="card">
+        <Label text="Gemini AI" styleClass="card-title"/>
+        <Label text="Settings for the AI that replies to suspicious recipients in your organization. API key, base URL and poll interval are server settings."
+               wrapText="true" styleClass="hint"/>
+        <GridPane hgap="12" vgap="10">
+            <columnConstraints>
+                <ColumnConstraints minWidth="150" prefWidth="190"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
+            <Label text="API key" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <Label fx:id="apiKeyStatusLabel" text="Unknown" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+            <Label text="Model" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+            <TextField fx:id="modelField" promptText="gemini-3.5-flash-lite"
+                       GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+            <Label text="Base URL" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+            <Label fx:id="baseUrlLabel" text="Unknown" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+            <Label text="Max replies per person" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+            <Spinner fx:id="maxRepliesSpinner" editable="true" maxWidth="Infinity"
+                     GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+            <Label text="Max generation attempts" GridPane.columnIndex="0" GridPane.rowIndex="4"/>
+            <Spinner fx:id="maxAttemptsSpinner" editable="true" maxWidth="Infinity"
+                     GridPane.columnIndex="1" GridPane.rowIndex="4"/>
+            <Label text="Poll interval (ms)" GridPane.columnIndex="0" GridPane.rowIndex="5"/>
+            <Label fx:id="pollIntervalLabel" text="Unknown" GridPane.columnIndex="1" GridPane.rowIndex="5"/>
+        </GridPane>
+        <HBox spacing="10" alignment="CENTER_RIGHT">
+            <Button styleClass="button-primary" fx:id="saveAiButton" text="Save AI settings" onAction="#saveAiConfig"/>
+        </HBox>
+    </VBox>
+
+    <Label fx:id="message" wrapText="true" styleClass="status-message"/>
+</VBox>

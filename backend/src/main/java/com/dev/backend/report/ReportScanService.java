@@ -1,9 +1,9 @@
 package com.dev.backend.report;
 
 import com.dev.backend.campaign.CampaignResult;
+import com.dev.backend.campaign.CampaignResultRepo;
 import com.dev.backend.campaign.CampaignStatus;
 import com.dev.backend.email.IncomingEmail;
-import com.dev.backend.repository.CampaignResultRepo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

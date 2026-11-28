@@ -2,6 +2,7 @@ package com.dev.backend.user;
 
 import com.dev.backend.error.PermissionDeniedException;
 import com.dev.backend.organization.Organization;
+import com.dev.backend.persistence.SequenceOrAssignedId;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -20,6 +21,7 @@ import java.time.Instant;
 @Getter
 public class User {
     @Id
+    @SequenceOrAssignedId(sequenceName = "users_seq")
     private Long id;
     @Setter
     private String name;
@@ -39,6 +41,25 @@ public class User {
     @ManyToOne
     @JoinColumn(name = "organization_id")
     private Organization organization;
+    /**
+     * When the user was deactivated; empty while active. A nullable timestamp rather than a boolean, so
+     * rows that existed before this column was added stay active.
+     */
+    private Instant deactivatedAt;
+
+    public boolean isActive() {
+        return deactivatedAt == null;
+    }
+
+    /**
+     * Ends the user's access while keeping the row, because campaigns, results and trainings refer to it
+     * and must stay available as evidence.
+     */
+    public void deactivate(Instant now) {
+        if (isActive()) {
+            deactivatedAt = now;
+        }
+    }
 
     public Long requireOrganizationId() {
         if (organization == null || organization.getId() == null) {

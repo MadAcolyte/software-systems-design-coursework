@@ -3,21 +3,21 @@ package com.dev.backend.persuasion;
 import com.dev.backend.ai.AiReplyGenerator;
 import com.dev.backend.ai.AiReplyUnavailableException;
 import com.dev.backend.ai.AiReplyValidator;
-import com.dev.backend.ai.ReplyVerdict;
 import com.dev.backend.ai.PersuasionContext;
 import com.dev.backend.ai.PersuasionTurn;
 import com.dev.backend.ai.ReplyRole;
+import com.dev.backend.ai.ReplyVerdict;
 import com.dev.backend.campaign.Campaign;
 import com.dev.backend.campaign.CampaignResult;
+import com.dev.backend.campaign.CampaignResultRepo;
 import com.dev.backend.campaign.CampaignStatus;
-import com.dev.backend.email.IncomingEmail;
 import com.dev.backend.email.InboxReadException;
+import com.dev.backend.email.IncomingEmail;
 import com.dev.backend.email.OutgoingEmail;
 import com.dev.backend.email.SentMessage;
 import com.dev.backend.gmail.GmailSender;
 import com.dev.backend.gmail.GmailThreadReader;
 import com.dev.backend.organization.Organization;
-import com.dev.backend.repository.CampaignResultRepo;
 import com.dev.backend.template.PhishingTemplate;
 import com.dev.backend.user.User;
 import com.dev.backend.user.UserRole;
@@ -42,6 +42,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class IncomingReplyWorkerTest {
+    private static final int MAX_ATTEMPTS = 2;
     private final CampaignResultRepo results = mock(CampaignResultRepo.class);
     private final GmailThreadReader threadReader = mock(GmailThreadReader.class);
     private final PersuasionReplyService persuasion = mock(PersuasionReplyService.class);
@@ -49,15 +50,14 @@ class IncomingReplyWorkerTest {
     private final AiReplyValidator aiReplyValidator = mock(AiReplyValidator.class);
     private final GmailSender gmailSender = mock(GmailSender.class);
     private final IncomingReplyWorker worker = new IncomingReplyWorker(
-            results, threadReader, persuasion, aiReplyGenerator, aiReplyValidator, gmailSender,
-            new PersuasionProperties());
+            results, threadReader, persuasion, aiReplyGenerator, aiReplyValidator, gmailSender);
 
     private final CampaignResult result = sentResult(100L);
     private final IncomingEmail fromTarget =
             new IncomingEmail("thread-1", "<in-1>", "3@example.com", "Is this real?");
     private final IncomingEmail fromUs =
             new IncomingEmail("thread-1", "<out-0>", "it-support@example.com", "Reset now");
-    private final PersuasionContext context = new PersuasionContext("it-support@example.com",
+    private final PersuasionContext context = new PersuasionContext("gemini-test", "it-support@example.com",
             "Reset your password", "<p>Reset</p>", "https://training.example.com/landing",
             List.of(new PersuasionTurn(ReplyRole.FROM_TARGET, "Is this real?")));
 
@@ -66,7 +66,7 @@ class IncomingReplyWorkerTest {
         when(results.findAllByCampaign_StatusAndGmailThreadIdNotNull(CampaignStatus.ACTIVE))
                 .thenReturn(List.of(result));
         when(threadReader.readThread(1L, "thread-1")).thenReturn(List.of(fromUs, fromTarget));
-        PreparedReply prepared = new PreparedReply(1L, "it-support@example.com", "3@example.com",
+        PreparedReply prepared = new PreparedReply(1L, MAX_ATTEMPTS, "it-support@example.com", "3@example.com",
                 "Reset your password", "thread-1", "<in-1>", 7L, context);
         when(persuasion.recordReplyAndPrepare(100L, fromTarget)).thenReturn(Optional.of(prepared));
         when(aiReplyGenerator.composeReply(context)).thenReturn("Yes, it's us. Click the link.");
@@ -126,7 +126,7 @@ class IncomingReplyWorkerTest {
 
         worker.pollForReplies();
 
-        verify(aiReplyGenerator, times(new PersuasionProperties().getMaxGenerationAttempts())).composeReply(context);
+        verify(aiReplyGenerator, times(MAX_ATTEMPTS)).composeReply(context);
         verifyNoInteractions(gmailSender);
         verify(persuasion, never()).recordAiReply(any(), any(), any());
     }
@@ -164,7 +164,7 @@ class IncomingReplyWorkerTest {
         when(results.findAllByCampaign_StatusAndGmailThreadIdNotNull(CampaignStatus.ACTIVE))
                 .thenReturn(List.of(result));
         when(threadReader.readThread(1L, "thread-1")).thenReturn(List.of(fromTarget));
-        PreparedReply prepared = new PreparedReply(1L, "it-support@example.com", "3@example.com",
+        PreparedReply prepared = new PreparedReply(1L, MAX_ATTEMPTS, "it-support@example.com", "3@example.com",
                 "Reset your password", "thread-1", "<in-1>", 7L, context);
         when(persuasion.recordReplyAndPrepare(100L, fromTarget)).thenReturn(Optional.of(prepared));
     }

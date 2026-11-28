@@ -1,9 +1,8 @@
 package com.dev.backend.gmail;
 
 import com.dev.backend.organization.Organization;
-import com.dev.backend.repository.GmailConnectionRepo;
-import com.dev.backend.repository.UserRepo;
 import com.dev.backend.user.User;
+import com.dev.backend.user.UserRepo;
 import com.dev.backend.user.UserRole;
 import com.google.api.client.googleapis.auth.oauth2.GoogleAuthorizationCodeFlow;
 import com.google.api.client.http.GenericUrl;

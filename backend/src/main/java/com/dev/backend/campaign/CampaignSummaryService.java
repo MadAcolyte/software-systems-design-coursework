@@ -1,8 +1,6 @@
 package com.dev.backend.campaign;
 
 import com.dev.backend.error.NotFoundException;
-import com.dev.backend.repository.CampaignRepo;
-import com.dev.backend.repository.CampaignResultRepo;
 import com.dev.backend.user.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

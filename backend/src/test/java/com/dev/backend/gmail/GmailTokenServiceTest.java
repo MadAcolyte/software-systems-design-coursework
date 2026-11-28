@@ -1,7 +1,6 @@
 package com.dev.backend.gmail;
 
 import com.dev.backend.organization.Organization;
-import com.dev.backend.repository.GmailConnectionRepo;
 import com.google.api.client.http.GenericUrl;
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.testing.http.MockHttpTransport;

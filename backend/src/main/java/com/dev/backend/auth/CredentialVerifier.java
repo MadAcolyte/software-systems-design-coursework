@@ -13,13 +13,10 @@ public final class CredentialVerifier {
         dummyHash = passwords.hash("dummy-password-not-for-login".toCharArray());
     }
 
-
-    public LoginResult verify(User user, char[] password) {
-        // Performing password hashing even for missing users to reduce timing differences.
-        boolean matches = passwords.verify(password, user == null ? dummyHash : user.getPasswordHash());
-        if (user == null || !matches) {
-            return LoginResult.INVALID_CREDENTIALS;
-        }
-        return LoginResult.SUCCESS;
+    /** True only for an existing user whose stored hash matches the password. */
+    public boolean matches(User user, char[] password) {
+        // Hash even for a missing user, so the response time does not reveal which emails exist.
+        boolean passwordMatches = passwords.verify(password, user == null ? dummyHash : user.getPasswordHash());
+        return user != null && passwordMatches;
     }
 }

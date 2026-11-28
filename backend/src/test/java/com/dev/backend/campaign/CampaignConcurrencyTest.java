@@ -2,7 +2,6 @@ package com.dev.backend.campaign;
 
 import com.dev.backend.error.ConflictException;
 import com.dev.backend.organization.Organization;
-import com.dev.backend.repository.CampaignRepo;
 import com.dev.backend.template.PhishingTemplate;
 import com.dev.backend.user.User;
 import com.dev.backend.user.UserRole;

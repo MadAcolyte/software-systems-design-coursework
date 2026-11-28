@@ -1,12 +1,12 @@
 package com.dev.backend.report;
 
+import com.dev.backend.campaign.CampaignRepo;
 import com.dev.backend.campaign.CampaignStatus;
 import com.dev.backend.email.IncomingEmail;
 import com.dev.backend.gmail.GmailConnection;
 import com.dev.backend.gmail.GmailConnectionPurpose;
+import com.dev.backend.gmail.GmailConnectionRepo;
 import com.dev.backend.gmail.ReportInboxReader;
-import com.dev.backend.repository.CampaignRepo;
-import com.dev.backend.repository.GmailConnectionRepo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;

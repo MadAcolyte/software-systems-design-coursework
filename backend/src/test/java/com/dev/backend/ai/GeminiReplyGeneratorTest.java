@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GeminiReplyGeneratorTest {
     private static final PersuasionContext CONTEXT = new PersuasionContext(
+            "gemini-2.5-flash",
             "IT Helpdesk",
             "Password expiry notice",
             "Your password expires today. Reset it to keep access.",
@@ -23,7 +24,6 @@ class GeminiReplyGeneratorTest {
     private GeminiReplyGenerator generatorReturning(MockLowLevelHttpResponse response) {
         GeminiProperties properties = new GeminiProperties();
         properties.setApiKey("gemini-secret");
-        properties.setModel("gemini-2.5-flash");
         properties.setBaseUrl("https://generativelanguage.googleapis.com/v1beta/");
         MockHttpTransport transport = new MockHttpTransport.Builder().setLowLevelHttpResponse(response).build();
         return new GeminiReplyGenerator(new GeminiClient(properties, transport));
@@ -40,7 +40,6 @@ class GeminiReplyGeneratorTest {
         MockHttpTransport transport = new MockHttpTransport.Builder().setLowLevelHttpResponse(response).build();
         GeminiProperties properties = new GeminiProperties();
         properties.setApiKey("gemini-secret");
-        properties.setModel("gemini-2.5-flash");
         properties.setBaseUrl("https://generativelanguage.googleapis.com/v1beta/");
         GeminiReplyGenerator generator = new GeminiReplyGenerator(new GeminiClient(properties, transport));
 

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dev.desktop.templates.TemplateAdminController" fx:id="templatesRoot"
+      id="engineerTemplatesRoot" spacing="14" prefWidth="1040" prefHeight="680"
+      minWidth="0" minHeight="0" styleClass="page">
+    <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <VBox spacing="4" HBox.hgrow="ALWAYS">
+            <Label text="Phishing Templates" styleClass="page-title"/>
+            <Label text="Create, edit and import the HTML phishing emails used by campaigns." wrapText="true"
+                   styleClass="page-subtitle"/>
+        </VBox>
+        <Button fx:id="createButton" text="Create template" onAction="#createTemplate"
+                styleClass="button-primary"/>
+    </HBox>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <TextField fx:id="templateSearch" promptText="Search templates" HBox.hgrow="ALWAYS"/>
+        <ComboBox fx:id="difficultyFilter" prefWidth="160"/>
+        <Button text="Refresh" onAction="#refresh"/>
+    </HBox>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label fx:id="templateCount" styleClass="count-label" text="0 templates" HBox.hgrow="ALWAYS"/>
+        <Button fx:id="editButton" text="Edit" onAction="#editTemplate"/>
+        <Button styleClass="button-danger" fx:id="deleteButton" text="Archive" onAction="#deleteTemplate"/>
+    </HBox>
+    <TableView fx:id="templatesTable" prefHeight="440" minHeight="180" VBox.vgrow="ALWAYS">
+        <placeholder><Label text="No templates match the current filters."/></placeholder>
+        <columns>
+            <TableColumn fx:id="nameColumn" text="TEMPLATE" prefWidth="260"/>
+            <TableColumn fx:id="landingColumn" text="LANDING PAGE" prefWidth="320"/>
+            <TableColumn fx:id="difficultyColumn" text="DIFFICULTY" prefWidth="140"/>
+        </columns>
+    </TableView>
+    <Label fx:id="message" wrapText="true" styleClass="status-message"/>
+</VBox>

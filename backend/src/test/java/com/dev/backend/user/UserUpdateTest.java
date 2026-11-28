@@ -3,8 +3,6 @@ package com.dev.backend.user;
 import com.dev.backend.auth.PasswordHasher;
 import com.dev.backend.error.InvalidInputException;
 import com.dev.backend.organization.Organization;
-import com.dev.backend.repository.UserRepo;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -15,8 +13,7 @@ import static org.mockito.Mockito.*;
 
 class UserUpdateTest {
     private final UserRepo users = mock(UserRepo.class);
-    private final EntityManager entities = mock(EntityManager.class);
-    private final UserController controller = new UserController(users, entities);
+    private final UserService service = new UserService(users);
     private final Organization org = new Organization(1L);
     private final User actor = new User(1L, "Eng", "Ineer", "eng@example.com", null, null, null,
             UserRole.CYBERSECURITY_ENGINEER, org);
@@ -28,26 +25,26 @@ class UserUpdateTest {
     @Test
     void updatesProfileRoleAndPassword() {
         User target = target(UserRole.EMPLOYEE);
-        when(users.findByIdAndOrganization_Id(5L, 1L)).thenReturn(Optional.of(target));
-        UserController.ProfileEdit edit = new UserController.ProfileEdit(
+        when(users.findByIdAndOrganization_IdAndDeactivatedAtIsNull(5L, 1L)).thenReturn(Optional.of(target));
+        ProfileEdit edit = new ProfileEdit(
                 "New", "Name", "new@example.com", UserRole.CYBERSECURITY_ANALYST, "newpass");
 
-        UserResponse result = controller.updateUser(5L, edit, actor);
+        User result = service.update(5L, edit, actor);
 
-        assertEquals("New", result.name());
-        assertEquals("new@example.com", result.email());
-        assertEquals(UserRole.CYBERSECURITY_ANALYST, result.role());
+        assertEquals("New", result.getName());
+        assertEquals("new@example.com", result.getEmail());
+        assertEquals(UserRole.CYBERSECURITY_ANALYST, result.getRole());
         assertTrue(new PasswordHasher().verify("newpass".toCharArray(), target.getPasswordHash()));
     }
 
     @Test
     void keepsCurrentPasswordWhenBlank() {
         User target = target(UserRole.EMPLOYEE);
-        when(users.findByIdAndOrganization_Id(5L, 1L)).thenReturn(Optional.of(target));
-        UserController.ProfileEdit edit = new UserController.ProfileEdit(
+        when(users.findByIdAndOrganization_IdAndDeactivatedAtIsNull(5L, 1L)).thenReturn(Optional.of(target));
+        ProfileEdit edit = new ProfileEdit(
                 "N", "N", "e@example.com", null, "   ");
 
-        controller.updateUser(5L, edit, actor);
+        service.update(5L, edit, actor);
 
         assertEquals("old-hash", target.getPasswordHash());
     }
@@ -55,46 +52,48 @@ class UserUpdateTest {
     @Test
     void blocksDemotingTheLastEngineer() {
         User target = target(UserRole.CYBERSECURITY_ENGINEER);
-        when(users.findByIdAndOrganization_Id(5L, 1L)).thenReturn(Optional.of(target));
-        when(users.countByOrganization_IdAndRole(1L, UserRole.CYBERSECURITY_ENGINEER)).thenReturn(1L);
-        UserController.ProfileEdit edit = new UserController.ProfileEdit(
+        when(users.findByIdAndOrganization_IdAndDeactivatedAtIsNull(5L, 1L)).thenReturn(Optional.of(target));
+        when(users.countByOrganization_IdAndRoleAndDeactivatedAtIsNull(1L, UserRole.CYBERSECURITY_ENGINEER)).thenReturn(1L);
+        ProfileEdit edit = new ProfileEdit(
                 "N", "N", "e@example.com", UserRole.EMPLOYEE, null);
 
-        assertThrows(InvalidInputException.class, () -> controller.updateUser(5L, edit, actor));
+        assertThrows(InvalidInputException.class, () -> service.update(5L, edit, actor));
         assertEquals(UserRole.CYBERSECURITY_ENGINEER, target.getRole());
     }
 
     @Test
     void allowsDemotingAnEngineerWhenOthersRemain() {
         User target = target(UserRole.CYBERSECURITY_ENGINEER);
-        when(users.findByIdAndOrganization_Id(5L, 1L)).thenReturn(Optional.of(target));
-        when(users.countByOrganization_IdAndRole(1L, UserRole.CYBERSECURITY_ENGINEER)).thenReturn(2L);
-        UserController.ProfileEdit edit = new UserController.ProfileEdit(
+        when(users.findByIdAndOrganization_IdAndDeactivatedAtIsNull(5L, 1L)).thenReturn(Optional.of(target));
+        when(users.countByOrganization_IdAndRoleAndDeactivatedAtIsNull(1L, UserRole.CYBERSECURITY_ENGINEER)).thenReturn(2L);
+        ProfileEdit edit = new ProfileEdit(
                 "N", "N", "e@example.com", UserRole.EMPLOYEE, null);
 
-        UserResponse result = controller.updateUser(5L, edit, actor);
+        User result = service.update(5L, edit, actor);
 
-        assertEquals(UserRole.EMPLOYEE, result.role());
+        assertEquals(UserRole.EMPLOYEE, result.getRole());
     }
 
     @Test
-    void blocksDeletingTheLastEngineer() {
+    void blocksDeactivatingTheLastEngineer() {
         User target = target(UserRole.CYBERSECURITY_ENGINEER);
-        when(users.findByIdAndOrganization_Id(5L, 1L)).thenReturn(Optional.of(target));
-        when(users.countByOrganization_IdAndRole(1L, UserRole.CYBERSECURITY_ENGINEER)).thenReturn(1L);
+        when(users.findByIdAndOrganization_IdAndDeactivatedAtIsNull(5L, 1L)).thenReturn(Optional.of(target));
+        when(users.countByOrganization_IdAndRoleAndDeactivatedAtIsNull(1L, UserRole.CYBERSECURITY_ENGINEER)).thenReturn(1L);
 
-        assertThrows(InvalidInputException.class, () -> controller.deleteUser(5L, actor));
+        assertThrows(InvalidInputException.class, () -> service.deactivate(5L, actor));
+        assertTrue(target.isActive());
+    }
+
+    @Test
+    void deactivatesAnEngineerWhenOthersRemainWithoutDeletingTheRow() {
+        User target = target(UserRole.CYBERSECURITY_ENGINEER);
+        when(users.findByIdAndOrganization_IdAndDeactivatedAtIsNull(5L, 1L)).thenReturn(Optional.of(target));
+        when(users.countByOrganization_IdAndRoleAndDeactivatedAtIsNull(1L, UserRole.CYBERSECURITY_ENGINEER)).thenReturn(2L);
+
+        service.deactivate(5L, actor);
+
+        assertFalse(target.isActive());
+        assertNotNull(target.getDeactivatedAt());
         verify(users, never()).delete(any());
-    }
-
-    @Test
-    void deletesAnEngineerWhenOthersRemain() {
-        User target = target(UserRole.CYBERSECURITY_ENGINEER);
-        when(users.findByIdAndOrganization_Id(5L, 1L)).thenReturn(Optional.of(target));
-        when(users.countByOrganization_IdAndRole(1L, UserRole.CYBERSECURITY_ENGINEER)).thenReturn(2L);
-
-        controller.deleteUser(5L, actor);
-
-        verify(users).delete(target);
     }
 }
