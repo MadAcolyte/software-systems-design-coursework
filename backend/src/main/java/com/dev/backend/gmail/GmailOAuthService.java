@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
-import java.time.Clock;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
@@ -41,19 +40,19 @@ public class GmailOAuthService {
 
     @Autowired
     public GmailOAuthService(GmailProperties properties, GmailConnectionRepo connections,
-                             UserRepo users, GmailTokenCipher tokenCipher) {
-        this(properties, connections, users, tokenCipher, createFlow(properties), Clock.systemUTC());
+                             UserRepo users, GmailTokenCipher tokenCipher, PendingAuthorizations pending) {
+        this(properties, connections, users, tokenCipher, createFlow(properties), pending);
     }
 
     GmailOAuthService(GmailProperties properties, GmailConnectionRepo connections,
                       UserRepo users, GmailTokenCipher tokenCipher,
-                      GoogleAuthorizationCodeFlow flow, Clock clock) {
+                      GoogleAuthorizationCodeFlow flow, PendingAuthorizations pending) {
         this.connections = connections;
         this.users = users;
         this.tokenCipher = tokenCipher;
         this.flow = flow;
         this.redirectUri = properties.getRedirectUri();
-        this.pending = new PendingAuthorizations(clock);
+        this.pending = pending;
     }
 
     /** Starts a single-use authorization for the given mailbox purpose of the engineer's organization. */
@@ -70,13 +69,13 @@ public class GmailOAuthService {
     /** Consumes state before external effects; only encrypted refresh credentials are persisted. */
     @Transactional
     public void completeAuthorization(String code, String state, String error) {
-        PendingAuthorizations.Attempt attempt = pending.consume(state);
+        PendingAuthorization attempt = pending.consume(state);
         User actor = findInitiatingEngineer(attempt);
         requireAuthorizationCode(code, error);
-        requireNotConnected(attempt.organizationId(), attempt.purpose());
+        requireNotConnected(attempt.getOrganizationId(), attempt.getPurpose());
 
-        GoogleTokenResponse tokens = exchangeCode(code, attempt.verifier());
-        saveConnection(actor, attempt.organizationId(), attempt.purpose(), tokens);
+        GoogleTokenResponse tokens = exchangeCode(code, attempt.getVerifier());
+        saveConnection(actor, attempt.getOrganizationId(), attempt.getPurpose(), tokens);
     }
 
     /** Removes the organization's connection for one purpose, so an engineer can authorize it again. */
@@ -112,12 +111,12 @@ public class GmailOAuthService {
     }
 
     /** The user who started the attempt must still be an engineer of the same organization. */
-    private User findInitiatingEngineer(PendingAuthorizations.Attempt attempt) {
-        User actor = users.findById(attempt.userId())
+    private User findInitiatingEngineer(PendingAuthorization attempt) {
+        User actor = users.findById(attempt.getUserId())
                 .filter(User::isActive)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Initiating user no longer exists or was deactivated"));
         requireEngineer(actor);
-        if (!attempt.organizationId().equals(actor.getOrganization().getId())) {
+        if (!attempt.getOrganizationId().equals(actor.getOrganization().getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Initiating user's organization changed");
         }
         return actor;

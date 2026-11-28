@@ -11,6 +11,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Clock;
 import java.time.Instant;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,7 +22,31 @@ class AuthServiceTest {
     private final UserRepo users = mock(UserRepo.class);
     private final Clock clock = mock(Clock.class);
     private final Instant now = Instant.parse("2026-11-11T10:00:00Z");
-    private final AuthService auth = new AuthService(users, clock);
+    private final UserSessionRepo sessions = inMemorySessions();
+    private final AuthService auth = new AuthService(users, sessions, clock);
+
+    /** A session repository backed by a map, so these unit tests need no database. */
+    private static UserSessionRepo inMemorySessions() {
+        Map<String, UserSession> stored = new HashMap<>();
+        UserSessionRepo repo = mock(UserSessionRepo.class);
+        when(repo.save(any())).thenAnswer(call -> {
+            UserSession session = call.getArgument(0);
+            stored.put(session.getTokenHash(), session);
+            return session;
+        });
+        when(repo.findByTokenHash(anyString()))
+                .thenAnswer(call -> Optional.ofNullable(stored.get(call.<String>getArgument(0))));
+        doAnswer(call -> stored.remove(call.<String>getArgument(0))).when(repo).deleteByTokenHash(anyString());
+        return repo;
+    }
+
+    @Test
+    void storesOnlyTheTokenHash() {
+        existingUser();
+        var token = auth.login("user@example.com", "secret".toCharArray());
+        verify(sessions).save(argThat(session -> session.getTokenHash().length() == 64
+                && !session.getTokenHash().equals(token.accessToken())));
+    }
 
     @Test
     void invalidInputIsRejectedAndPasswordIsCleared() {

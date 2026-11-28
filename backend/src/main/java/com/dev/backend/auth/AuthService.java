@@ -7,14 +7,21 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.HexFormat;
 
+/**
+ * Signs users in and out and resolves bearer tokens. Sessions live in the database, so this
+ * service keeps no state between requests and any backend instance can serve any request.
+ */
 @Service
 public class AuthService {
     private static final int MAX_EMAIL_LENGTH = 254;
@@ -23,18 +30,19 @@ public class AuthService {
     private static final Duration SESSION_LIFETIME = Duration.ofHours(1);
 
     private final UserRepo users;
+    private final UserSessionRepo sessions;
     private final CredentialVerifier verifier = new CredentialVerifier(new PasswordHasher());
     private final SecureRandom random = new SecureRandom();
-    private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
     private final Clock clock;
 
     @Autowired
-    public AuthService(UserRepo users) {
-        this(users, Clock.systemUTC());
+    public AuthService(UserRepo users, UserSessionRepo sessions) {
+        this(users, sessions, Clock.systemUTC());
     }
 
-    AuthService(UserRepo users, Clock clock) {
+    AuthService(UserRepo users, UserSessionRepo sessions, Clock clock) {
         this.users = users;
+        this.sessions = sessions;
         this.clock = clock;
     }
 
@@ -67,42 +75,51 @@ public class AuthService {
     }
 
     private Token createSession(Long userId, Instant now) {
-        sessions.entrySet().removeIf(entry -> entry.getValue().isExpiredAt(now));
+        sessions.deleteExpired(now);
+
         byte[] tokenBytes = new byte[TOKEN_BYTES];
         random.nextBytes(tokenBytes);
         String accessToken = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
         Instant expiresAt = now.plus(SESSION_LIFETIME);
-        sessions.put(accessToken, new Session(userId, expiresAt));
+        sessions.save(new UserSession(hash(accessToken), userId, expiresAt));
         return new Token(accessToken, "Bearer", expiresAt);
     }
 
+    /** Looks the token up in the database on every request; nothing from earlier requests is reused. */
     public User authenticate(String token) {
-        Session session = sessions.get(token);
-        if (session == null) {
+        if (token == null) {
             throw unauthorized();
         }
+        String tokenHash = hash(token);
+        UserSession session = sessions.findByTokenHash(tokenHash).orElseThrow(AuthService::unauthorized);
         if (session.isExpiredAt(clock.instant())) {
-            sessions.remove(token);
+            sessions.deleteByTokenHash(tokenHash);
             throw unauthorized();
         }
+
         // A user deactivated after signing in loses access on their next request.
-        return users.findById(session.userId())
+        return users.findById(session.getUserId())
                 .filter(User::isActive)
                 .orElseThrow(AuthService::unauthorized);
     }
 
     public void logout(String token) {
-        sessions.remove(token);
+        if (token != null) {
+            sessions.deleteByTokenHash(hash(token));
+        }
+    }
+
+    private static String hash(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
     }
 
     private static ResponseStatusException unauthorized() {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired token");
-    }
-
-    private record Session(Long userId, Instant expiresAt) {
-        boolean isExpiredAt(Instant now) {
-            return !expiresAt.isAfter(now);
-        }
     }
 
     public record Token(String accessToken, String tokenType, Instant expiresAt) {
@@ -112,5 +129,3 @@ public class AuthService {
         }
     }
 }
-
-

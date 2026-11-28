@@ -24,7 +24,9 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -44,6 +46,22 @@ class GmailOAuthServiceTest {
     private GmailTokenCipher cipher;
     private GmailOAuthService service;
 
+    /** A pending-authorization repository backed by a map, so these unit tests need no database. */
+    private static PendingAuthorizationRepo inMemoryAttempts() {
+        Map<String, PendingAuthorization> stored = new HashMap<>();
+        PendingAuthorizationRepo repo = mock(PendingAuthorizationRepo.class);
+        when(repo.save(any())).thenAnswer(call -> {
+            PendingAuthorization attempt = call.getArgument(0);
+            stored.put(attempt.getState(), attempt);
+            return attempt;
+        });
+        when(repo.findByState(anyString()))
+                .thenAnswer(call -> Optional.ofNullable(stored.get(call.<String>getArgument(0))));
+        when(repo.deleteByState(anyString()))
+                .thenAnswer(call -> stored.remove(call.<String>getArgument(0)) == null ? 0 : 1);
+        return repo;
+    }
+
     @BeforeEach
     void setUp() {
         GmailProperties properties = new GmailProperties();
@@ -56,7 +74,8 @@ class GmailOAuthServiceTest {
                 transport, GsonFactory.getDefaultInstance(), "test-client", "test-secret",
                 List.of(GmailOAuthService.SEND_SCOPE, GmailOAuthService.READ_SCOPE))
                 .setAccessType("offline").build();
-        service = new GmailOAuthService(properties, connections, users, cipher, flow, clock);
+        PendingAuthorizations pending = new PendingAuthorizations(inMemoryAttempts(), clock);
+        service = new GmailOAuthService(properties, connections, users, cipher, flow, pending);
         when(clock.instant()).thenReturn(NOW);
         when(users.findById(1L)).thenReturn(Optional.of(engineer));
         when(connections.findByOrganization_IdAndPurpose(anyLong(), any())).thenReturn(Optional.empty());
