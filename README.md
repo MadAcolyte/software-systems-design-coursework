@@ -25,7 +25,8 @@ The backend and its MySQL database start together in containers. This is the
 recommended way to run the system.
 
 1. Create `backend/.env` by copying `backend/.env.example`, then fill in the
-   Gmail and Gemini values (see [backend/GMAIL.md](backend/GMAIL.md)). The Docker
+   Gmail and Gemini values (each key is described in
+   [backend/.env.example](backend/.env.example)). The Docker
    database account defaults to `phishing`/`phishing`; nothing else is required
    for the database.
 2. From the repository root, run:
@@ -92,7 +93,7 @@ For a disposable smoke test using only the in-memory test database:
 ```
 
 The backend listens on port 8080. Normal startup also requires the Gmail settings
-described in [backend/GMAIL.md](backend/GMAIL.md).
+described in [backend/.env.example](backend/.env.example).
 
 ## Architecture document and stage III checks
 
