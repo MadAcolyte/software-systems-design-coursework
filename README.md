@@ -77,24 +77,6 @@ Build both modules and run every test (no database server needed):
 .\mvnw.cmd clean verify
 ```
 
-## Run the backend without Docker
-
-For local development against your own MySQL, put the database credentials in
-`backend/.env` (`DB_USERNAME`, `DB_PASSWORD`; these may be `root`) and run:
-
-```powershell
-.\mvnw.cmd -pl backend spring-boot:run
-```
-
-For a disposable smoke test using only the in-memory test database:
-
-```powershell
-.\mvnw.cmd -pl backend spring-boot:run "-Dspring-boot.run.useTestClasspath=true" "-Dspring-boot.run.profiles=test"
-```
-
-The backend listens on port 8080. Normal startup also requires the Gmail settings
-described in [backend/.env.example](backend/.env.example).
-
 ## Architecture document and stage III checks
 
 The architecture document is [ARCHITECTURE.md](ARCHITECTURE.md): the final
