@@ -60,6 +60,46 @@ For a disposable backend smoke test using only the test database:
 Stop either application with Ctrl+C (or close the desktop window).
 The backend listens on port 8080 by default. Normal startup also requires the Gmail settings described in [backend/GMAIL.md](backend/GMAIL.md).
 
+## Containerised run (Docker)
+
+The backend and its MySQL database start together with one command. Fill in
+`backend/.env` first (copy from `backend/.env.example`); every setting is read
+from environment variables, nothing is baked into the image. From the repository
+root:
+
+```powershell
+docker compose --env-file backend/.env up --build
+```
+
+MySQL data persists in the `mysql-data` volume; the backend is published on
+`http://localhost:8080`. Stop it with Ctrl+C, or `docker compose down`.
+
+## Architecture document and III stage checks
+
+The architecture document is [ARCHITECTURE.md](ARCHITECTURE.md): the final
+component diagram, the data path for one user action, the design decision in
+code, the AI role and how its replies are checked, and what changed since stage I.
+
+Repeatable stage III verifications (run from the repository root, Java 21):
+
+```powershell
+.\mvnw.cmd -pl backend test "-Dtest=AccessControlMatrixTest,TenantIsolationTest"
+```
+
+Security quality attribute: every role tries every protected endpoint
+(`AccessControlMatrixTest`, 225 attempts) and one organisation's user cannot
+reach another's data (`TenantIsolationTest`).
+
+```powershell
+.\mvnw.cmd -pl backend test "-Dtest=ReliabilityTest,ReplyQualityEvaluationTest,StatelessSessionTest"
+```
+
+Reliability: a reply and the simulation state survive an AI or Gmail outage
+(`ReliabilityTest`). AI reply quality: a labelled benchmark of example replies,
+with the actual result written to `backend/target/ai-quality-report.txt`
+(`ReplyQualityEvaluationTest`). Stateless API: a token issued by one backend
+instance is accepted by a fresh one (`StatelessSessionTest`).
+
 ## Application
 
 The desktop opens a login form, authenticates through the backend, then loads the signed-in user's profile. Managers can open Assignments and Results. Assignments supports filtering and editing drafts. Completed campaigns remain available as evidence. Results shows the selected campaign with its outcome and delivery statistics and one row per employee, loaded from `GET /campaigns/{id}/summary` (managers only).
