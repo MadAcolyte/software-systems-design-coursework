@@ -17,8 +17,14 @@ services:
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     volumes:
       - mysql-data:/var/lib/mysql
+      # Seeds the schema and demo data (database/README.md lists the logins). MySQL runs files in
+      # this folder only when it creates a new data volume, so restarts keep existing data;
+      # `docker compose down -v` deletes the volume and the next `up` seeds again.
+      - ./database/phishing_simulation.sql:/docker-entrypoint-initdb.d/01-phishing_simulation.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      # Over TCP (127.0.0.1), not the socket: while the seed script runs, MySQL serves only the
+      # socket, so this stays unhealthy and the backend waits until seeding has finished.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
       interval: 5s
       timeout: 5s
       retries: 20

@@ -43,7 +43,7 @@ public class ReportScanWorker {
             }
             try {
                 for (IncomingEmail report : reader.readReports(organizationId)) {
-                    scanService.applyReport(report);
+                    scanService.applyReport(organizationId, report);
                 }
             } catch (RuntimeException exception) {
                 // Reader messages are sanitized; keep scanning the other organizations.

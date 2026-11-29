@@ -1,0 +1,124 @@
+<resources>
+    <string name="app_name">Phishing Awareness</string>
+    <string name="app_title">Phishing Awareness</string>
+
+    <!-- Bendri -->
+    <string name="loading">Loading…</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="logout">Log out</string>
+    <string name="connection_failed">Cannot reach the server. Check that the backend is running.</string>
+    <string name="request_failed">Could not load data. Your session may have expired – log in again.</string>
+    <string name="action_failed">The action failed. Please try again.</string>
+    <string name="welcome_format">Signed in as %1$s</string>
+    <string name="created_at_format">Created: %1$s</string>
+    <string name="completed_at_format">Completed: %1$s</string>
+    <string name="sent_at_format">Sent: %1$s</string>
+
+    <!-- Prisijungimas -->
+    <string name="login_subtitle">Sign in as a cybersecurity analyst or employee</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="login">Log in</string>
+    <string name="login_failed">Invalid email or password</string>
+    <string name="role_not_supported">This app is only for cybersecurity analysts and employees. Please use the desktop app.</string>
+
+    <!-- Analitikas -->
+    <string name="analyst_title">Analyst</string>
+    <string name="my_campaigns">My campaigns</string>
+    <string name="my_trainings_analyst">Trainings</string>
+    <string name="no_campaigns">No campaigns are assigned to you.</string>
+    <string name="template_format">Template: %1$s (%2$s)</string>
+    <string name="targets_format">Targets: %1$d</string>
+    <string name="created_by_format">Created by: %1$s</string>
+
+    <!-- Kampanijos būsenos -->
+    <string name="status_draft">Draft</string>
+    <string name="status_active">Active</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_completed">Completed</string>
+
+    <!-- Kampanijos valdymas -->
+    <string name="start">Start</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="complete">Complete</string>
+    <string name="campaign_started">Campaign started</string>
+    <string name="campaign_paused">Campaign paused</string>
+    <string name="campaign_resumed">Campaign resumed</string>
+    <string name="campaign_completed">Campaign completed</string>
+    <string name="complete_campaign_title">Complete campaign?</string>
+    <string name="complete_campaign_message">A completed campaign cannot be started again.</string>
+    <string name="sender_email">Sender email</string>
+    <string name="send_emails">Send</string>
+    <string name="sender_required">Enter the sender email</string>
+    <string name="emails_queued">Emails were queued for sending</string>
+    <string name="send_failed">Sending failed. The sender must be the connected Gmail account or its alias.</string>
+    <string name="delivery_list">Delivery list</string>
+    <string name="no_deliveries">No emails have been queued yet.</string>
+
+    <!-- Rezultatai -->
+    <string name="results">Results</string>
+    <string name="participants">Participants</string>
+    <string name="summary_format">Targeted: %1$d\nFell for it: %2$d · Reported: %3$d · No reaction yet: %4$d\nEmails sent: %5$d · Waiting: %6$d · Failed: %7$d</string>
+    <string name="outcome_format">Result: %1$s</string>
+    <string name="delivery_format">Email: %1$s</string>
+    <string name="outcome_undetermined">No reaction yet</string>
+    <string name="outcome_failed">Fell for the simulation</string>
+    <string name="outcome_detected">Reported the phishing email</string>
+    <string name="delivery_not_queued">Not queued</string>
+    <string name="delivery_pending">Waiting</string>
+    <string name="delivery_processing">Sending</string>
+    <string name="delivery_sent">Sent</string>
+    <string name="delivery_failed">Failed</string>
+    <string name="delivery_unknown">Unknown</string>
+
+    <!-- Mokymų valdymas (analitikas) -->
+    <string name="search_by_title">Search by title</string>
+    <string name="search">Search</string>
+    <string name="new_training">New training</string>
+    <string name="edit_training">Edit training</string>
+    <string name="no_trainings">No active trainings.</string>
+    <string name="training_title">Title</string>
+    <string name="training_description">Short description</string>
+    <string name="training_content">Learning content</string>
+    <string name="training_url">Material URL (https://…)</string>
+    <string name="training_content_hint">Fill in the learning content, the material URL, or both.</string>
+    <string name="training_title_required">Title is required</string>
+    <string name="training_content_required">Add learning content or a material URL</string>
+    <string name="training_saved">Training saved</string>
+    <string name="training_save_failed">Could not save. Check that the URL starts with http:// or https://</string>
+    <string name="archive">Archive</string>
+    <string name="archive_training_title">Archive training?</string>
+    <string name="archive_training_message">The training will no longer be shown or assignable.</string>
+    <string name="training_archived">Training archived</string>
+    <string name="assign_to_employees">Assign to employees</string>
+    <string name="assign">Assign</string>
+    <string name="select_employees">Select employees:</string>
+    <string name="no_employees">There are no employees to assign.</string>
+    <string name="select_at_least_one">Select at least one employee</string>
+    <string name="training_assigned">Training assigned</string>
+    <string name="assign_failed">Could not assign. One of the selected employees may already have this training.</string>
+
+    <!-- Darbuotojas -->
+    <string name="employee_title">Employee</string>
+    <string name="my_trainings">My trainings</string>
+    <string name="my_results">My simulation results</string>
+    <string name="no_assignments">You have no assigned trainings.</string>
+    <string name="no_results">You have no simulation results yet.</string>
+    <string name="assignment_pending">To do</string>
+    <string name="assignment_completed">Completed</string>
+    <string name="assigned_at_format">Assigned: %1$s</string>
+    <string name="decided_at_format">Result recorded: %1$s</string>
+    <string name="mark_completed">I have read the material</string>
+    <string name="training_completed">Training marked as completed</string>
+    <string name="your_rating">Your rating</string>
+    <string name="comment">Comment (optional)</string>
+    <string name="save_rating">Save rating</string>
+    <string name="delete_rating">Delete rating</string>
+    <string name="delete_rating_message">Your rating and comment will be removed.</string>
+    <string name="score_required">Choose from 1 to 5 stars</string>
+    <string name="rating_saved">Rating saved</string>
+    <string name="rating_deleted">Rating deleted</string>
+</resources>

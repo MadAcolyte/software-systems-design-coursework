@@ -20,6 +20,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
@@ -27,10 +28,10 @@ import org.springframework.web.context.WebApplicationContext;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import static com.dev.backend.user.UserRole.CYBERSECURITY_ANALYST;
 import static com.dev.backend.user.UserRole.CYBERSECURITY_ENGINEER;
@@ -41,33 +42,117 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
- * Quality attribute "Saugumas" (stage I plan): every role tries every protected API operation.
- * Success criterion: 100 % of attempts outside the role are refused with HTTP 403, and every
- * operation the role owns passes the access check (it never answers 401 or 403).
+ * Quality attribute "Security" (stage I plan): every role tries every protected API operation.
  *
- * <p>The allowed roles below are the specification, written independently of the controllers.
- * Adding an endpoint without a row here leaves it untested, so new endpoints get a new row.
+ * <p>Success criterion: 100 % of attempts outside a role are refused (HTTP 403), every request
+ * without a token is refused (HTTP 401), and every operation a role owns passes the access check.
+ *
+ * <p>How to read it: {@link #OPERATIONS} is the permission table, written by hand from the
+ * specification, not copied from the controllers. Each row is one API operation and the roles
+ * allowed to call it. The three tests below turn that table into individual requests:
+ * <ul>
+ *   <li>{@code allowedRoleGetsPastTheAccessCheck} - every allowed role, per operation;</li>
+ *   <li>{@code otherRoleIsRefused} - every remaining role, per operation;</li>
+ *   <li>{@code requestWithoutTokenIsRefused} - no token at all, per operation.</li>
+ * </ul>
+ * 45 operations x 4 roles + 45 anonymous requests = 225 checks.
  */
 @SpringBootTest
 @ActiveProfiles("test")
 @Transactional
 class AccessControlMatrixTest {
-    private static final long ORGANIZATION_ID = 1L;
-    private static final long TARGET_USER_ID = 4L;
-    private static final long TEMPLATE_ID = 1L;
-    private static final String EMPTY_BODY = "{}";
-    private static final String AI_SETTINGS_BODY =
-            "{\"geminiModel\":\"gemini-test\",\"maxReplies\":2,\"maxGenerationAttempts\":2}";
-    /** Hashing is deliberately slow, so the shared test password is hashed once. */
-    private static final String PASSWORD_HASH = new PasswordHasher().hash("test".toCharArray());
+    private static final String PASSWORD = "test";
+    /** Hashing is deliberately slow, so the shared test password is hashed only once. */
+    private static final String PASSWORD_HASH = new PasswordHasher().hash(PASSWORD.toCharArray());
 
+    // Fixed IDs used directly in the paths below.
+    private static final long EMPLOYEE_ID = 4L;
+    private static final long TEMPLATE_ID = 1L;
+    // Generated IDs: written as placeholders in the paths and filled in after the data is saved.
+    private static final String CAMPAIGN_ID = "{campaignId}";
+    private static final String TRAINING_ID = "{trainingId}";
+    private static final String ASSIGNMENT_ID = "{assignmentId}";
+
+    private static final Set<UserRole> EVERY_ROLE = Set.of(UserRole.values());
     private static final Set<UserRole> ENGINEER = Set.of(CYBERSECURITY_ENGINEER);
     private static final Set<UserRole> MANAGER = Set.of(CYBERSECURITY_MANAGER);
     private static final Set<UserRole> ANALYST = Set.of(CYBERSECURITY_ANALYST);
-    private static final Set<UserRole> STAFF_EMPLOYEE = Set.of(EMPLOYEE);
-    private static final Set<UserRole> MANAGER_OR_ANALYST = Set.of(CYBERSECURITY_MANAGER, CYBERSECURITY_ANALYST);
+    private static final Set<UserRole> EMPLOYEE_ONLY = Set.of(EMPLOYEE);
     private static final Set<UserRole> ENGINEER_OR_MANAGER = Set.of(CYBERSECURITY_ENGINEER, CYBERSECURITY_MANAGER);
-    private static final Set<UserRole> EVERY_ROLE = Set.of(UserRole.values());
+    private static final Set<UserRole> MANAGER_OR_ANALYST = Set.of(CYBERSECURITY_MANAGER, CYBERSECURITY_ANALYST);
+
+    /** The request body is parsed before the access check, so this endpoint needs a valid one. */
+    private static final String VALID_AI_SETTINGS =
+            "{\"geminiModel\":\"gemini-test\",\"maxReplies\":2,\"maxGenerationAttempts\":2}";
+
+    /** One protected API operation and the roles the specification allows to call it. */
+    record Operation(HttpMethod method, String path, Set<UserRole> allowedRoles, String jsonBody) {
+        @Override
+        public String toString() {
+            return method + " " + path;
+        }
+    }
+
+    /** The permission table. A new endpoint needs a new row here, otherwise it stays untested. */
+    private static final List<Operation> OPERATIONS = List.of(
+            // Signed-in user's own session
+            get("/auth/me", EVERY_ROLE),
+            post("/auth/logout", EVERY_ROLE),
+
+            // Users: managed by the engineer; the manager only picks people for campaigns
+            get("/users", ENGINEER),
+            get("/users/" + EMPLOYEE_ID, ENGINEER),
+            post("/users", ENGINEER),
+            put("/users/" + EMPLOYEE_ID, ENGINEER),
+            delete("/users/" + EMPLOYEE_ID, ENGINEER),
+            get("/users/directory", MANAGER),
+
+            // Phishing templates: the engineer edits, the manager reads them to plan campaigns
+            get("/templates", ENGINEER_OR_MANAGER),
+            get("/templates/" + TEMPLATE_ID, ENGINEER_OR_MANAGER),
+            post("/templates", ENGINEER),
+            put("/templates/" + TEMPLATE_ID, ENGINEER),
+            delete("/templates/" + TEMPLATE_ID, ENGINEER),
+
+            // Technical settings: AI and the Gmail connection
+            get("/config/ai", ENGINEER),
+            new Operation(HttpMethod.PUT, "/config/ai", ENGINEER, VALID_AI_SETTINGS),
+            get("/gmail/connection/status", ENGINEER),
+            post("/gmail/connection/authorize", ENGINEER),
+            delete("/gmail/connection", ENGINEER),
+
+            // Campaigns: the manager plans them, the assigned analyst runs them
+            get("/campaigns", MANAGER_OR_ANALYST),
+            get("/campaigns/" + CAMPAIGN_ID, MANAGER_OR_ANALYST),
+            get("/campaigns/" + CAMPAIGN_ID + "/summary", MANAGER_OR_ANALYST),
+            post("/campaigns", MANAGER),
+            put("/campaigns/" + CAMPAIGN_ID, MANAGER),
+            delete("/campaigns/" + CAMPAIGN_ID, MANAGER),
+            post("/campaigns/" + CAMPAIGN_ID + "/start", ANALYST),
+            post("/campaigns/" + CAMPAIGN_ID + "/pause", ANALYST),
+            post("/campaigns/" + CAMPAIGN_ID + "/resume", ANALYST),
+            post("/campaigns/" + CAMPAIGN_ID + "/complete", ANALYST),
+            post("/campaigns/" + CAMPAIGN_ID + "/send", ANALYST),
+            get("/campaigns/" + CAMPAIGN_ID + "/deliveries", ANALYST),
+
+            // Trainings: the analyst creates and assigns them
+            get("/api/analyst/trainings", ANALYST),
+            get("/api/analyst/employees", ANALYST),
+            post("/api/analyst/trainings", ANALYST),
+            get("/api/analyst/trainings/" + TRAINING_ID, ANALYST),
+            put("/api/analyst/trainings/" + TRAINING_ID, ANALYST),
+            delete("/api/analyst/trainings/" + TRAINING_ID, ANALYST),
+            post("/api/analyst/trainings/" + TRAINING_ID + "/assignments", ANALYST),
+
+            // Employee: own results, assigned trainings and their ratings
+            get("/api/employee/results", EMPLOYEE_ONLY),
+            get("/api/employee/training-assignments", EMPLOYEE_ONLY),
+            get("/api/employee/training-assignments/" + ASSIGNMENT_ID, EMPLOYEE_ONLY),
+            post("/api/employee/training-assignments/" + ASSIGNMENT_ID + "/acknowledge", EMPLOYEE_ONLY),
+            get("/api/employee/trainings/" + TRAINING_ID + "/rating", EMPLOYEE_ONLY),
+            post("/api/employee/trainings/" + TRAINING_ID + "/rating", EMPLOYEE_ONLY),
+            put("/api/employee/trainings/" + TRAINING_ID + "/rating", EMPLOYEE_ONLY),
+            delete("/api/employee/trainings/" + TRAINING_ID + "/rating", EMPLOYEE_ONLY));
 
     @Autowired WebApplicationContext context;
     @Autowired FilterChainProxy security;
@@ -76,157 +161,124 @@ class AccessControlMatrixTest {
 
     private MockMvc mvc;
     private final Map<UserRole, User> userByRole = new EnumMap<>(UserRole.class);
-    private Long campaignId;
-    private Long trainingId;
-    private Long assignmentId;
+    private final Map<String, String> generatedIds = new HashMap<>();
 
-    /** One protected operation and the roles allowed to call it. {c}, {t} and {a} are filled in per run. */
-    record Rule(HttpMethod method, String path, Set<UserRole> allowedRoles, String body) {
-        Rule(HttpMethod method, String path, Set<UserRole> allowedRoles) {
-            this(method, path, allowedRoles, EMPTY_BODY);
-        }
-
-        @Override
-        public String toString() {
-            return method + " " + path;
-        }
-    }
-
-    static List<Rule> rules() {
-        return List.of(
-                new Rule(HttpMethod.GET, "/auth/me", EVERY_ROLE),
-                new Rule(HttpMethod.POST, "/auth/logout", EVERY_ROLE),
-
-                new Rule(HttpMethod.GET, "/users", ENGINEER),
-                new Rule(HttpMethod.GET, "/users/" + TARGET_USER_ID, ENGINEER),
-                new Rule(HttpMethod.POST, "/users", ENGINEER),
-                new Rule(HttpMethod.PUT, "/users/" + TARGET_USER_ID, ENGINEER),
-                new Rule(HttpMethod.DELETE, "/users/" + TARGET_USER_ID, ENGINEER),
-                new Rule(HttpMethod.GET, "/users/directory", MANAGER),
-
-                new Rule(HttpMethod.GET, "/templates", ENGINEER_OR_MANAGER),
-                new Rule(HttpMethod.GET, "/templates/" + TEMPLATE_ID, ENGINEER_OR_MANAGER),
-                new Rule(HttpMethod.POST, "/templates", ENGINEER),
-                new Rule(HttpMethod.PUT, "/templates/" + TEMPLATE_ID, ENGINEER),
-                new Rule(HttpMethod.DELETE, "/templates/" + TEMPLATE_ID, ENGINEER),
-
-                new Rule(HttpMethod.GET, "/config/ai", ENGINEER),
-                // Jackson rejects missing numeric fields before the access check, so send a valid body.
-                new Rule(HttpMethod.PUT, "/config/ai", ENGINEER, AI_SETTINGS_BODY),
-                new Rule(HttpMethod.GET, "/gmail/connection/status", ENGINEER),
-                new Rule(HttpMethod.POST, "/gmail/connection/authorize", ENGINEER),
-                new Rule(HttpMethod.DELETE, "/gmail/connection", ENGINEER),
-
-                new Rule(HttpMethod.GET, "/campaigns", MANAGER_OR_ANALYST),
-                new Rule(HttpMethod.GET, "/campaigns/{c}", MANAGER_OR_ANALYST),
-                new Rule(HttpMethod.GET, "/campaigns/{c}/summary", MANAGER_OR_ANALYST),
-                new Rule(HttpMethod.POST, "/campaigns", MANAGER),
-                new Rule(HttpMethod.PUT, "/campaigns/{c}", MANAGER),
-                new Rule(HttpMethod.DELETE, "/campaigns/{c}", MANAGER),
-                new Rule(HttpMethod.POST, "/campaigns/{c}/start", ANALYST),
-                new Rule(HttpMethod.POST, "/campaigns/{c}/pause", ANALYST),
-                new Rule(HttpMethod.POST, "/campaigns/{c}/resume", ANALYST),
-                new Rule(HttpMethod.POST, "/campaigns/{c}/complete", ANALYST),
-                new Rule(HttpMethod.POST, "/campaigns/{c}/send", ANALYST),
-                new Rule(HttpMethod.GET, "/campaigns/{c}/deliveries", ANALYST),
-
-                new Rule(HttpMethod.GET, "/api/analyst/trainings", ANALYST),
-                new Rule(HttpMethod.GET, "/api/analyst/employees", ANALYST),
-                new Rule(HttpMethod.POST, "/api/analyst/trainings", ANALYST),
-                new Rule(HttpMethod.GET, "/api/analyst/trainings/{t}", ANALYST),
-                new Rule(HttpMethod.PUT, "/api/analyst/trainings/{t}", ANALYST),
-                new Rule(HttpMethod.DELETE, "/api/analyst/trainings/{t}", ANALYST),
-                new Rule(HttpMethod.POST, "/api/analyst/trainings/{t}/assignments", ANALYST),
-
-                new Rule(HttpMethod.GET, "/api/employee/results", STAFF_EMPLOYEE),
-                new Rule(HttpMethod.GET, "/api/employee/training-assignments", STAFF_EMPLOYEE),
-                new Rule(HttpMethod.GET, "/api/employee/training-assignments/{a}", STAFF_EMPLOYEE),
-                new Rule(HttpMethod.POST, "/api/employee/training-assignments/{a}/acknowledge", STAFF_EMPLOYEE),
-                new Rule(HttpMethod.GET, "/api/employee/trainings/{t}/rating", STAFF_EMPLOYEE),
-                new Rule(HttpMethod.POST, "/api/employee/trainings/{t}/rating", STAFF_EMPLOYEE),
-                new Rule(HttpMethod.PUT, "/api/employee/trainings/{t}/rating", STAFF_EMPLOYEE),
-                new Rule(HttpMethod.DELETE, "/api/employee/trainings/{t}/rating", STAFF_EMPLOYEE));
-    }
-
-    /** Every rule combined with every role: the full matrix of attempts. */
-    static Stream<Arguments> attempts() {
-        List<Arguments> attempts = new ArrayList<>();
-        for (Rule rule : rules()) {
-            for (UserRole role : UserRole.values()) {
-                attempts.add(Arguments.of(rule, role));
-            }
-        }
-        return attempts.stream();
-    }
-
+    /** One organization with one user per role, and one record of each kind the paths point to. */
     @BeforeEach
-    void setUp() {
+    void createOrganizationWithOneUserPerRole() {
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build();
 
-        Organization organization = new Organization(ORGANIZATION_ID);
-        entities.persist(organization);
+        Organization organization = persist(new Organization(1L));
         User engineer = persist(user(1L, CYBERSECURITY_ENGINEER, organization));
         User manager = persist(user(2L, CYBERSECURITY_MANAGER, organization));
         User analyst = persist(user(3L, CYBERSECURITY_ANALYST, organization));
-        User employee = persist(user(TARGET_USER_ID, EMPLOYEE, organization));
-
-        PhishingTemplate template = new PhishingTemplate(TEMPLATE_ID, "Seminar", null, "Subject", "<p>Body</p>",
-                null, null, null, null, engineer);
-        entities.persist(template);
-        Campaign campaign = new Campaign("Campaign", template, manager, analyst, List.of(employee));
-        entities.persist(campaign);
-        Training training = new Training("Phishing basics", "Description", "Content", null, analyst, Instant.now());
-        entities.persist(training);
-        TrainingAssignment assignment = new TrainingAssignment(training, employee, analyst, Instant.now());
-        entities.persist(assignment);
-        entities.flush();
-
-        campaignId = campaign.getId();
-        trainingId = training.getId();
-        assignmentId = assignment.getId();
+        User employee = persist(user(EMPLOYEE_ID, EMPLOYEE, organization));
         for (User user : List.of(engineer, manager, analyst, employee)) {
             userByRole.put(user.getRole(), user);
         }
+
+        PhishingTemplate template = persist(new PhishingTemplate(TEMPLATE_ID, "Seminar", null, "Subject",
+                "<p>Body</p>", null, null, null, null, engineer));
+        Campaign campaign = persist(new Campaign("Campaign", template, manager, analyst, List.of(employee)));
+        Training training = persist(new Training("Phishing basics", "Description", "Content", null,
+                analyst, Instant.now()));
+        TrainingAssignment assignment = persist(new TrainingAssignment(training, employee, analyst, Instant.now()));
+        entities.flush();
+
+        generatedIds.put(CAMPAIGN_ID, campaign.getId().toString());
+        generatedIds.put(TRAINING_ID, training.getId().toString());
+        generatedIds.put(ASSIGNMENT_ID, assignment.getId().toString());
     }
 
-    @ParameterizedTest(name = "{1} -> {0}")
-    @MethodSource("attempts")
-    void roleIsAllowedOnlyWhereTheSpecificationSays(Rule rule, UserRole role) throws Exception {
-        int status = perform(rule, bearerFor(userByRole.get(role)));
+    @ParameterizedTest(name = "{1} may {0}")
+    @MethodSource("allowedAttempts")
+    void allowedRoleGetsPastTheAccessCheck(Operation operation, UserRole role) throws Exception {
+        int status = send(operation, userByRole.get(role));
 
-        if (rule.allowedRoles().contains(role)) {
-            assertNotEquals(401, status, role + " must stay signed in for " + rule);
-            assertNotEquals(403, status, role + " must be allowed to " + rule);
-        } else {
-            assertEquals(403, status, role + " must be refused " + rule);
+        // The operation itself may still answer 400 or 404 for the test data; only the access check matters here.
+        assertNotEquals(401, status, role + " must stay signed in for " + operation);
+        assertNotEquals(403, status, role + " must be allowed to " + operation);
+    }
+
+    @ParameterizedTest(name = "{1} may not {0}")
+    @MethodSource("forbiddenAttempts")
+    void otherRoleIsRefused(Operation operation, UserRole role) throws Exception {
+        assertEquals(403, send(operation, userByRole.get(role)), role + " must be refused " + operation);
+    }
+
+    @ParameterizedTest(name = "no token -> {0}")
+    @MethodSource("operations")
+    void requestWithoutTokenIsRefused(Operation operation) throws Exception {
+        assertEquals(401, send(operation, null));
+    }
+
+    static List<Operation> operations() {
+        return OPERATIONS;
+    }
+
+    /** Every operation paired with each role the table allows. */
+    static List<Arguments> allowedAttempts() {
+        List<Arguments> attempts = new ArrayList<>();
+        for (Operation operation : OPERATIONS) {
+            for (UserRole role : operation.allowedRoles()) {
+                attempts.add(Arguments.of(operation, role));
+            }
         }
+        return attempts;
     }
 
-    @ParameterizedTest(name = "anonymous -> {0}")
-    @MethodSource("rules")
-    void requestWithoutTokenIsRefused(Rule rule) throws Exception {
-        assertEquals(401, perform(rule, null));
+    /** Every operation paired with each role the table does not allow. */
+    static List<Arguments> forbiddenAttempts() {
+        List<Arguments> attempts = new ArrayList<>();
+        for (Operation operation : OPERATIONS) {
+            for (UserRole role : UserRole.values()) {
+                if (!operation.allowedRoles().contains(role)) {
+                    attempts.add(Arguments.of(operation, role));
+                }
+            }
+        }
+        return attempts;
     }
 
-    private int perform(Rule rule, String bearer) throws Exception {
-        String path = rule.path()
-                .replace("{c}", campaignId.toString())
-                .replace("{t}", trainingId.toString())
-                .replace("{a}", assignmentId.toString());
-        var request = request(rule.method(), path).contentType("application/json").content(rule.body());
-        if (bearer != null) {
-            request.header("Authorization", bearer);
+    /** Sends the operation as the given user, or without a token when the user is null. Returns the HTTP status. */
+    private int send(Operation operation, User user) throws Exception {
+        MockHttpServletRequestBuilder request = request(operation.method(), pathWithIds(operation.path()))
+                .contentType("application/json")
+                .content(operation.jsonBody());
+        if (user != null) {
+            String token = auth.login(user.getEmail(), PASSWORD.toCharArray()).accessToken();
+            request.header("Authorization", "Bearer " + token);
         }
         return mvc.perform(request).andReturn().getResponse().getStatus();
     }
 
-    private User persist(User user) {
-        entities.persist(user);
-        return user;
+    private String pathWithIds(String path) {
+        String resolved = path;
+        for (Map.Entry<String, String> id : generatedIds.entrySet()) {
+            resolved = resolved.replace(id.getKey(), id.getValue());
+        }
+        return resolved;
     }
 
-    private String bearerFor(User user) {
-        return "Bearer " + auth.login(user.getEmail(), "test".toCharArray()).accessToken();
+    private static Operation get(String path, Set<UserRole> allowedRoles) {
+        return new Operation(HttpMethod.GET, path, allowedRoles, "{}");
+    }
+
+    private static Operation post(String path, Set<UserRole> allowedRoles) {
+        return new Operation(HttpMethod.POST, path, allowedRoles, "{}");
+    }
+
+    private static Operation put(String path, Set<UserRole> allowedRoles) {
+        return new Operation(HttpMethod.PUT, path, allowedRoles, "{}");
+    }
+
+    private static Operation delete(String path, Set<UserRole> allowedRoles) {
+        return new Operation(HttpMethod.DELETE, path, allowedRoles, "{}");
+    }
+
+    private <T> T persist(T entity) {
+        entities.persist(entity);
+        return entity;
     }
 
     private static User user(Long id, UserRole role, Organization organization) {

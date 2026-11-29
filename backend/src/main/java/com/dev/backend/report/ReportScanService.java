@@ -32,14 +32,18 @@ public class ReportScanService {
         this.clock = clock;
     }
 
+    /**
+     * Applies one report read from {@code organizationId}'s reports mailbox. Only that organization's
+     * campaigns are matched: the same address may belong to an employee of another organization.
+     */
     @Transactional
-    public void applyReport(IncomingEmail report) {
+    public void applyReport(Long organizationId, IncomingEmail report) {
         if (report.fromEmail() == null || report.text() == null) {
             return;
         }
         Instant now = clock.instant();
-        for (CampaignResult result : results.findAllByCampaign_StatusAndRecipientEmailIgnoreCase(
-                CampaignStatus.ACTIVE, report.fromEmail())) {
+        for (CampaignResult result : results.findAllByCampaign_Organization_IdAndCampaign_StatusAndRecipientEmailIgnoreCase(
+                organizationId, CampaignStatus.ACTIVE, report.fromEmail())) {
             if (reports(report, result)) {
                 result.recordReported(now);
             }

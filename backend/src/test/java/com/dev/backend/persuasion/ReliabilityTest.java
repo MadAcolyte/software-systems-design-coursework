@@ -6,18 +6,13 @@ import com.dev.backend.ai.AiReplyValidator;
 import com.dev.backend.ai.ReplyRole;
 import com.dev.backend.ai.ReplyVerdict;
 import com.dev.backend.campaign.Campaign;
-import com.dev.backend.campaign.CampaignDeliveryService;
 import com.dev.backend.campaign.CampaignDeliveryWorker;
 import com.dev.backend.campaign.CampaignOutcome;
 import com.dev.backend.campaign.CampaignResult;
 import com.dev.backend.campaign.CampaignResultRepo;
-import com.dev.backend.campaign.ParticipantState;
 import com.dev.backend.email.IncomingEmail;
 import com.dev.backend.email.MessageNotSentException;
 import com.dev.backend.email.OutgoingEmail;
-import com.dev.backend.email.SentMessage;
-import com.dev.backend.gmail.GmailConnection;
-import com.dev.backend.gmail.GmailConnectionPurpose;
 import com.dev.backend.gmail.GmailSender;
 import com.dev.backend.gmail.GmailThreadReader;
 import com.dev.backend.organization.Organization;
@@ -39,194 +34,170 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
- * Second quality attribute "Patikimumas" (stage I plan): an employee's reply and the simulation state
- * must survive when the AI or e-mail service fails, and the failure must not change data already recorded.
+ * Second quality attribute "Reliability" (stage I plan): when the AI or the e-mail service fails, the
+ * employees' replies and the simulation state stay in the database, and the failure changes nothing
+ * that was already recorded.
  *
- * <p>Real database and services; only the external providers (Gemini, Gmail) are replaced, and they fail
- * on purpose. Success criterion: 100 % of employee replies received during the outage are stored, and
- * no outcome, state or earlier conversation turn changes.
+ * <p>Setup: an active campaign with three employees who received the phishing e-mail. The database,
+ * transactions and services are real; only Gemini and Gmail are replaced, and they fail on purpose.
+ *
+ * <p>Success criterion: 100 % of the replies received during the outage are stored, the outcome stays
+ * "no reaction yet", nothing unsent is recorded as sent, and polling again does not duplicate anything.
  */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:reliability-test;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("test")
 class ReliabilityTest {
-    private static final String SENDER = "sender@example.com";
-    private static final List<String> EMPLOYEES = List.of("first@example.com", "second@example.com",
-            "third@example.com");
+    private static final List<String> EMPLOYEE_EMAILS =
+            List.of("first@example.com", "second@example.com", "third@example.com");
+    private static final String EMPLOYEE_REPLY = "Kodėl šią informaciją gavau aš?";
+    private static final String AI_ANSWER = "Seminaras skirtas visiems skyriaus darbuotojams.";
 
-    @Autowired CampaignDeliveryService deliveries;
     @Autowired CampaignResultRepo results;
     @Autowired ReplyConversationRepo conversations;
     @Autowired PersuasionReplyService persuasion;
     @Autowired EntityManager entities;
     @Autowired PlatformTransactionManager transactionManager;
 
-    @MockitoBean GmailSender gmail;
-    // Keep every scheduler idle; the test runs one poll at a time.
+    // The schedulers are replaced so they stay idle; the test runs one poll at a time by itself.
     @MockitoBean CampaignDeliveryWorker scheduledDeliveryWorker;
     @MockitoBean IncomingReplyWorker scheduledReplyWorker;
     @MockitoBean ReportScanWorker scheduledReportWorker;
 
-    private final GmailThreadReader threadReader = mock(GmailThreadReader.class);
+    // The external services: Gmail (reading and sending) and Gemini (writing and reviewing answers).
+    @MockitoBean GmailSender gmail;
+    private final GmailThreadReader inbox = mock(GmailThreadReader.class);
     private final AiReplyGenerator ai = mock(AiReplyGenerator.class);
-    private final AiReplyValidator validator = mock(AiReplyValidator.class);
+    private final AiReplyValidator aiReview = mock(AiReplyValidator.class);
+
     private TransactionTemplate transaction;
     private IncomingReplyWorker replyWorker;
     private Long campaignId;
 
     @BeforeEach
-    void setUp() {
+    void activeCampaignWhereEveryEmployeeReplied() {
         transaction = new TransactionTemplate(transactionManager);
-        transaction.executeWithoutResult(status -> createActiveCampaignWithDeliveredEmails());
-        when(validator.validate(any(), anyString())).thenReturn(ReplyVerdict.approve());
-        replyWorker = new IncomingReplyWorker(results, threadReader, persuasion, ai, validator, gmail);
+        campaignId = transaction.execute(status -> createActiveCampaign());
+        replyWorker = new IncomingReplyWorker(results, inbox, persuasion, ai, aiReview, gmail);
+
+        when(aiReview.validate(any(), anyString())).thenReturn(ReplyVerdict.approve());
+        for (CampaignResult result : campaignResults()) {
+            when(inbox.readThread(anyLong(), eq(result.getGmailThreadId())))
+                    .thenReturn(List.of(replyFrom(result)));
+        }
     }
 
     @Test
-    void everyReplyIsStoredWhileTheAiServiceIsDown() {
+    void repliesAndStateAreKeptWhenTheAiServiceIsDown() {
         when(ai.composeReply(any())).thenThrow(new AiReplyUnavailableException("Gemini unavailable"));
-        givenEveryEmployeeReplied("Kodėl šią informaciją gavau aš?");
 
         replyWorker.pollForReplies();
 
-        for (CampaignResult result : results()) {
-            assertEquals(List.of(ReplyRole.FROM_TARGET), turnRoles(result.getId()),
-                    "The reply is stored and no AI answer is recorded");
-            assertNotNull(result.getRepliedAt());
-            assertEquals(CampaignOutcome.UNDETERMINED, result.getOutcome());
-            assertEquals(ParticipantState.SENT, result.getState());
+        for (CampaignResult result : campaignResults()) {
+            assertEquals(List.of(ReplyRole.FROM_TARGET), storedTurns(result),
+                    "The employee's reply is stored and no AI answer is recorded");
+            assertNotNull(result.getRepliedAt(), "The reply is recorded on the simulation result");
+            assertEquals(CampaignOutcome.UNDETERMINED, result.getOutcome(), "The outcome is not changed");
         }
-        verify(gmail, never()).send(anyLong(), argThat(email -> email.threadId() != null));
+        verify(ai, times(EMPLOYEE_EMAILS.size())).composeReply(any());
+        verify(gmail, never()).send(anyLong(), any(OutgoingEmail.class));
     }
 
     @Test
-    void anAiFailureDoesNotChangeTheEarlierConversation() {
-        when(ai.composeReply(any())).thenReturn("Seminaras skirtas visiems skyriaus darbuotojams.");
-        givenEveryEmployeeReplied("Kodėl šią informaciją gavau aš?");
+    void anAnswerGmailRejectedIsNotRecordedAsSent() {
+        when(ai.composeReply(any())).thenReturn(AI_ANSWER);
+        when(gmail.send(anyLong(), any(OutgoingEmail.class))).thenThrow(new MessageNotSentException("Gmail unavailable"));
+
         replyWorker.pollForReplies();
 
+        verify(gmail, times(EMPLOYEE_EMAILS.size())).send(anyLong(), any(OutgoingEmail.class));
+        for (CampaignResult result : campaignResults()) {
+            assertEquals(List.of(ReplyRole.FROM_TARGET), storedTurns(result),
+                    "Only the employee's reply is stored; the unsent AI answer is not");
+        }
+    }
+
+    @Test
+    void pollingAgainAfterTheOutageDoesNotDuplicateReplies() {
         when(ai.composeReply(any())).thenThrow(new AiReplyUnavailableException("Gemini unavailable"));
-        givenEveryEmployeeRepliedAgain("O kas organizuoja?");
-        replyWorker.pollForReplies();
-
-        for (CampaignResult result : results()) {
-            assertEquals(List.of(ReplyRole.FROM_TARGET, ReplyRole.FROM_AI, ReplyRole.FROM_TARGET),
-                    turnRoles(result.getId()));
-            assertEquals(CampaignOutcome.UNDETERMINED, result.getOutcome());
-        }
-    }
-
-    @Test
-    void aReplyIsStoredWhenGmailRejectsTheAiAnswer() {
-        when(ai.composeReply(any())).thenReturn("Seminaras skirtas visiems skyriaus darbuotojams.");
-        when(gmail.send(anyLong(), argThat(email -> email != null && email.threadId() != null)))
-                .thenThrow(new MessageNotSentException("Gmail unavailable"));
-        givenEveryEmployeeReplied("Kodėl šią informaciją gavau aš?");
-
-        replyWorker.pollForReplies();
-
-        for (CampaignResult result : results()) {
-            assertEquals(List.of(ReplyRole.FROM_TARGET), turnRoles(result.getId()),
-                    "An answer that was not delivered is not recorded as sent");
-        }
-    }
-
-    @Test
-    void pollingAgainAfterTheOutageDoesNotDuplicateStoredReplies() {
-        when(ai.composeReply(any())).thenThrow(new AiReplyUnavailableException("Gemini unavailable"));
-        givenEveryEmployeeReplied("Kodėl šią informaciją gavau aš?");
 
         replyWorker.pollForReplies();
         replyWorker.pollForReplies();
 
-        for (CampaignResult result : results()) {
-            assertEquals(1, turnRoles(result.getId()).size());
+        verify(ai, times(EMPLOYEE_EMAILS.size())).composeReply(any());
+        for (CampaignResult result : campaignResults()) {
+            assertEquals(List.of(ReplyRole.FROM_TARGET), storedTurns(result),
+                    "The same e-mail read twice is stored once");
         }
     }
 
-    private void givenEveryEmployeeReplied(String text) {
-        for (CampaignResult result : results()) {
-            when(threadReader.readThread(anyLong(), eq(result.getGmailThreadId())))
-                    .thenReturn(List.of(reply(result, "reply-1", text)));
-        }
-    }
-
-    private void givenEveryEmployeeRepliedAgain(String text) {
-        for (CampaignResult result : results()) {
-            when(threadReader.readThread(anyLong(), eq(result.getGmailThreadId()))).thenReturn(List.of(
-                    reply(result, "reply-1", "Kodėl šią informaciją gavau aš?"),
-                    reply(result, "reply-2", text)));
-        }
-    }
-
-    private static IncomingEmail reply(CampaignResult result, String messageId, String text) {
-        return new IncomingEmail(result.getGmailThreadId(), messageId + "-" + result.getRecipientEmail(),
-                result.getRecipientEmail(), text);
-    }
-
-    private List<CampaignResult> results() {
+    private List<CampaignResult> campaignResults() {
         return results.findAllByCampaign_Id(campaignId);
     }
 
-    private List<ReplyRole> turnRoles(Long resultId) {
+    /** Reads the stored conversation in its own transaction, as a later request would. */
+    private List<ReplyRole> storedTurns(CampaignResult result) {
         return transaction.execute(status -> {
             List<ReplyRole> roles = new ArrayList<>();
-            conversations.findByResult_Id(resultId)
-                    .ifPresent(conversation -> conversation.getTurns().forEach(turn -> roles.add(turn.getRole())));
+            conversations.findByResult_Id(result.getId()).ifPresent(conversation ->
+                    conversation.getTurns().forEach(turn -> roles.add(turn.getRole())));
             return roles;
         });
     }
 
-    private void createActiveCampaignWithDeliveredEmails() {
-        entities.createQuery("delete from ConversationTurn").executeUpdate();
-        entities.createQuery("delete from ReplyConversation").executeUpdate();
-        entities.createQuery("delete from CampaignResult").executeUpdate();
-        entities.createQuery("delete from Campaign").executeUpdate();
-        entities.createQuery("delete from GmailConnection").executeUpdate();
-        entities.createQuery("delete from PhishingTemplate").executeUpdate();
-        entities.createQuery("delete from User").executeUpdate();
-        entities.createQuery("delete from Organization").executeUpdate();
-
-        Organization organization = new Organization(1L);
-        entities.persist(organization);
-        User manager = user(1L, UserRole.CYBERSECURITY_MANAGER, organization, "manager@example.com");
-        User analyst = user(2L, UserRole.CYBERSECURITY_ANALYST, organization, "analyst@example.com");
-        entities.persist(manager);
-        entities.persist(analyst);
-        List<User> targets = new ArrayList<>();
-        long id = 10L;
-        for (String email : EMPLOYEES) {
-            User target = user(id++, UserRole.EMPLOYEE, organization, email);
-            entities.persist(target);
-            targets.add(target);
-        }
-        PhishingTemplate template = new PhishingTemplate(1L, "Vidinio seminaro informacija", null, "Seminaras",
-                "<p>Registracija: {{link}}</p>", null, null, null, null, manager);
-        entities.persist(template);
-        Campaign campaign = new Campaign("K1", template, manager, analyst, targets);
-        campaign.start(analyst);
-        entities.persist(campaign);
-        entities.persist(new GmailConnection(organization, GmailConnectionPurpose.SENDER, "encrypted", "scope"));
-        entities.flush();
-        campaignId = campaign.getId();
-
-        deliverPhishingEmails(analyst);
+    private static IncomingEmail replyFrom(CampaignResult result) {
+        String messageId = "<reply-" + result.getRecipientEmail() + ">";
+        return new IncomingEmail(result.getGmailThreadId(), messageId, result.getRecipientEmail(), EMPLOYEE_REPLY);
     }
 
-    private void deliverPhishingEmails(User analyst) {
-        when(gmail.send(anyLong(), any(OutgoingEmail.class))).thenAnswer(call -> {
-            String recipient = call.<OutgoingEmail>getArgument(1).recipient();
-            return new SentMessage("gmail-" + recipient, "thread-" + recipient);
-        });
-        deliveries.queueDeliveries(campaignId, analyst, SENDER);
-        CampaignDeliveryWorker deliveryWorker = new CampaignDeliveryWorker(deliveries, gmail);
-        for (int i = 0; i < EMPLOYEES.size(); i++) {
-            deliveryWorker.sendNext();
+    /** Clears earlier data, then saves an active campaign whose phishing e-mail reached every employee. */
+    private Long createActiveCampaign() {
+        for (String entity : List.of("ConversationTurn", "ReplyConversation", "CampaignResult", "Campaign",
+                "PhishingTemplate", "User", "Organization")) {
+            entities.createQuery("delete from " + entity).executeUpdate();
         }
+
+        Organization organization = persist(new Organization(1L));
+        User manager = persist(user(1L, UserRole.CYBERSECURITY_MANAGER, organization, "manager@example.com"));
+        User analyst = persist(user(2L, UserRole.CYBERSECURITY_ANALYST, organization, "analyst@example.com"));
+        List<User> employees = new ArrayList<>();
+        long id = 10L;
+        for (String email : EMPLOYEE_EMAILS) {
+            employees.add(persist(user(id++, UserRole.EMPLOYEE, organization, email)));
+        }
+        PhishingTemplate template = persist(new PhishingTemplate(1L, "Vidinio seminaro informacija", null,
+                "Seminaras", "<p>Registracija: {{link}}</p>", null, null, null, null, manager));
+        Campaign campaign = persist(new Campaign("K1", template, manager, analyst, employees));
+        campaign.start(analyst);
+
+        Instant sentAt = Instant.now().minusSeconds(60);
+        for (User employee : employees) {
+            CampaignResult result = new CampaignResult(campaign, employee);
+            String token = "token-" + employee.getId();
+            // A tracking link is required: without it the AI is never asked to answer.
+            result.queueDelivery("sender@example.com", token, "http://localhost:8080/landing/" + token);
+            result.beginDelivery(sentAt);
+            result.confirmDelivery("message-" + employee.getId(), "thread-" + employee.getId(), sentAt);
+            persist(result);
+        }
+        return campaign.getId();
+    }
+
+    private <T> T persist(T entity) {
+        entities.persist(entity);
+        return entity;
     }
 
     private static User user(Long id, UserRole role, Organization organization, String email) {

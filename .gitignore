@@ -49,3 +49,6 @@ out/
 ### JVM crash dumps ###
 hs_err_pid*.log
 replay_pid*.log
+
+### Local AI agent skills ###
+.agents/
