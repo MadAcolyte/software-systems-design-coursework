@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<configuration>
-    <!-- Only active tests: their JUnit reporter prints results directly to stdout. -->
-    <root level="OFF"/>
-</configuration>
